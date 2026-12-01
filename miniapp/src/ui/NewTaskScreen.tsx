@@ -1,3 +1,4 @@
+import { BrandIcon } from "./BrandIcon";
 import { FolderTree } from "./FolderTree";
 import { useEffect, useId, useState } from "react";
 import { MAX_PROMPT_LENGTH, type Agent, type AgentikApi, type AgentId, type Project, type TaskSummary } from "../api/types";
@@ -176,7 +177,7 @@ export function NewTaskScreen({
                   disabled={busy || a.status !== "available"}
                 />
                 <span className="choice-text">
-                  <span className="choice-title">{a.name}</span>
+                  <span className="choice-title brand-label"><BrandIcon name={a.id} />{a.name}</span>
                   <span className="hint">{agentLine(a, computerName)}</span>
                 </span>
               </label>

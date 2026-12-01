@@ -229,7 +229,7 @@ describe("NewTaskScreen agent picker", () => {
         models: [{ id: "m", name: "<script>alert(2)</script>", description: "<b>bold</b>", isDefault: false }],
       },
     ]);
-    expect(container.querySelector("img, script, b")).toBeNull();
+    expect(container.querySelector("img:not(.brand-icon), script, b")).toBeNull();
     expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
     expect(optionValues()).toEqual(["", "m"]);
     expect(modelSelect()?.options[1]?.textContent).toBe("<script>alert(2)</script>");

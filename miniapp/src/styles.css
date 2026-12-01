@@ -1585,3 +1585,9 @@ select.model-chip {
 .rename-chat-label { display: grid; gap: 8px; }
 .rename-chat-label input { width: 100%; padding: 12px; background: var(--code-bg); border: 1px solid var(--separator); border-radius: var(--radius-small); }
 .chat-rename { align-self: center; flex-shrink: 0; color: var(--accent); min-width: 44px; min-height: 44px; }
+
+.brand-icon { display: inline-block; flex: 0 0 22px; width: 22px; height: 22px; object-fit: contain; }
+.brand-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.model-select-brand { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.model-select-brand select { flex: 1; min-width: 0; }
+.model-select-brand-compact { width: auto; max-width: 100%; }

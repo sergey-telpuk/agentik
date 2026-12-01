@@ -1,3 +1,4 @@
+import { BrandIcon } from "./BrandIcon";
 /**
  * The model list of an agent as a native select. Shared by the New chat form
  * and the conversation composer so both offer the same options in the same
@@ -37,6 +38,8 @@ export function ModelSelect({ id, models, value, onChange, disabled, className, 
   const fallback = defaultModelOf(models);
   const folded = compact === true && fallback !== undefined;
   return (
+    <span className={compact ? "model-select-brand model-select-brand-compact" : "model-select-brand"}>
+    <BrandIcon name={(models.find(m => m.id === value) ?? fallback)?.id ?? ""} />
     <select
       id={id}
       className={className}
@@ -53,5 +56,6 @@ export function ModelSelect({ id, models, value, onChange, disabled, className, 
         </option>
       ))}
     </select>
+    </span>
   );
 }

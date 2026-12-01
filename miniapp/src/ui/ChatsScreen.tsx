@@ -1,3 +1,4 @@
+import { BrandIcon } from "./BrandIcon";
 /**
  * The home screen: every conversation with an agent, newest activity first.
  *
@@ -300,7 +301,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
                   disabled={removing || clearing}
                   onClick={() => onOpen(row.computerId, row.projectId, row.sessionId)}
                 >
-                  <span className="chat-title clamp-2">{row.title}</span>
+                  <span className="chat-title brand-label"><BrandIcon name={row.agent} /><span className="clamp-2">{row.title}</span></span>
                   <span className={waiting ? "chat-sub chat-sub-attention" : "chat-sub"}>
                     {running && <span className={status.pulse ? "dot dot-pulse" : "dot"} aria-hidden="true" />}
                     {/* A running agent: what it is doing now. A finished one: when it finished. */}

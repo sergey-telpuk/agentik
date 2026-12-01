@@ -240,7 +240,7 @@ describe("SessionScreen", () => {
     });
     await render(h);
 
-    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("img:not(.brand-icon)")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector(".bubble-text b, .bubble-reply b")).toBeNull();
     expect(container.querySelector(".bubble-user .bubble-text")?.textContent).toBe(hostile);

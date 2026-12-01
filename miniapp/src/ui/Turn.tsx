@@ -1,3 +1,4 @@
+import { BrandIcon } from "./BrandIcon";
 /**
  * One turn of a conversation: the user's message and the agent's reply.
  *
@@ -94,7 +95,7 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
 
       <div className="bubble bubble-agent" role="group" aria-label="Agent reply">
         <div className="bubble-head">
-          <span className="bubble-sender">{agentLabel(task.agent)}</span>
+          <span className="bubble-sender brand-label"><BrandIcon name={task.agent} />{agentLabel(task.agent)}</span>
           {/* A small chip while the turn runs. A turn that succeeded needs none; the reply speaks for itself.
               Other endings keep their chip, because "cancelled" has no other sign in the bubble. */}
           {task.state !== "succeeded" && <StatusChip tone={status.tone} label={status.label} pulse={status.pulse} />}
