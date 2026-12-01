@@ -161,14 +161,14 @@ describe("App flows on mock data", () => {
     expect(find("Open terminal")).toBeDefined();
   });
 
-  it("lists computers as icon rows with name, id and OPEN, and no status text", async () => {
+  it("lists computers as icon rows with name and OPEN, without technical ids or status text", async () => {
     await render("happy");
     const rows = [...container.querySelectorAll("li.computer-row")];
     expect(rows.length).toBeGreaterThanOrEqual(4);
     for (const row of rows) {
       expect(row.querySelector("img.computer-icon")).not.toBeNull();
       expect(row.querySelector(".computer-name")?.textContent).not.toBe("");
-      expect(row.querySelector(".computer-id")?.textContent).toMatch(/^\w{4} \w{4} …$/);
+      expect(row.querySelector(".computer-id")).toBeNull();
       expect(row.querySelector(".button-primary")?.textContent).toBe("OPEN");
       expect(row.querySelector(".chip")).toBeNull();
       expect(row.textContent).not.toMatch(/online|offline|pending|replaced|ended|seen|never connected|!/i);
