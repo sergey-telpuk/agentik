@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { AgentikApi } from "../api/types";
+import type { AgentikApi, Computer } from "../api/types";
 import { encodeBase64Url } from "../encoding";
 import { parseInvitation, type UntrustedInvitation } from "../pairing/invitation";
 import type { AppServices } from "../services";
@@ -11,7 +11,7 @@ interface Props {
   readonly services: AppServices;
   readonly api: AgentikApi;
   readonly persistence: PersistenceState;
-  readonly onPinned: () => void;
+  readonly onPinned: (computer: Computer) => void;
   readonly onCancel: () => void;
 }
 
@@ -54,7 +54,7 @@ export function PairScreen({ services, api, persistence, onPinned, onCancel }: P
     if (result.ok) {
       setText("");
       setInvitation(null);
-      onPinned();
+      onPinned(result.value);
     } else {
       setError(sentence(result.error.message));
     }

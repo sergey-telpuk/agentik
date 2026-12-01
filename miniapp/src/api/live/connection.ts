@@ -347,7 +347,7 @@ export class ConnectAttempt {
     if (pending === null) {
       this.#fail(
         "not_paired",
-        "This phone is not paired with the computer. Create a fresh invitation on the computer and pair again.",
+        "This client is not paired with the computer, and no active invitation is available in this app session. Paste a fresh invitation, keep this screen open, and approve the connection in Agentik on the computer.",
         false,
       );
       return;

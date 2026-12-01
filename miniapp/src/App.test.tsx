@@ -88,7 +88,7 @@ async function render(s: AppServices): Promise<void> {
 
 function button(label: string): HTMLButtonElement {
   const all = [...document.body.querySelectorAll("button")];
-  const found = all.find((b) => b.textContent === label) ?? all.find((b) => b.textContent?.includes(label) === true);
+  const found = all.find((b) => b.textContent === label || b.getAttribute("aria-label") === label) ?? all.find((b) => b.textContent?.includes(label) === true);
   if (found === undefined) throw new Error(`no button "${label}" in: ${document.body.textContent}`);
   return found;
 }
@@ -149,7 +149,7 @@ describe("App", () => {
     expect(button("Connect a computer").disabled).toBe(true);
   });
 
-  it("pairs and pins a computer, then lists it without status text", async () => {
+  it("opens confirmation immediately after pinning, and lists the computer without status text", async () => {
     await render(services(new MemoryBackend()));
     expect(document.body.textContent).toContain("No computers paired yet");
     // The live backend is not labelled as demo data.
@@ -162,8 +162,10 @@ describe("App", () => {
     expect(document.body.textContent).toContain("not trusted yet");
 
     await click("Pin this computer");
-    // Pinning returns home (the conversation list); the computers screen is
-    // one step further.
+    // Pairing opens the connection immediately rather than leaving an unused
+    // invitation behind on the chat list.
+    expect(document.body.textContent).toContain("Confirm on computer");
+    await click("Back");
     await goToComputers();
     await settle(() => document.body.querySelector("li.computer-row") !== null);
     // The list row shows the computer, but no status text.
@@ -302,12 +304,7 @@ describe("App", () => {
     await click("Check invitation");
     await settle(() => has("Pin this computer"));
     await click("Pin this computer");
-    // Pinning returns home (the conversation list); the computers screen is
-    // one step further.
-    await goToComputers();
-    await settle(() => document.body.querySelector("li.computer-row") !== null);
-
-    await click("OPEN");
+    // No extra navigation: submit the pasted invitation and await approval.
     await settle(() => has("ab:cd:ef:01"));
     expect(document.body.textContent).toContain("waiting for confirmation");
 

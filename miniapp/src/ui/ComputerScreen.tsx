@@ -8,6 +8,7 @@ interface Props {
   readonly computer: Computer;
   readonly connection: ConnectionState | null;
   readonly onRetry: () => void;
+  readonly onPair: () => void;
   readonly onForget: () => void;
   readonly onSettings: () => void;
   readonly onChats: () => void;
@@ -46,7 +47,7 @@ function ConnectionProgress({ connection, skipConfirm }: { connection: Connectio
   );
 }
 
-export function ComputerScreen({ api, computer, connection, onRetry, onForget, onSettings, onChats, onBack }: Props) {
+export function ComputerScreen({ api, computer, connection, onRetry, onPair, onForget, onSettings, onChats, onBack }: Props) {
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [confirmingForget, setConfirmingForget] = useState(false);
   const ready = connection?.phase === "ready";
@@ -88,6 +89,10 @@ export function ComputerScreen({ api, computer, connection, onRetry, onForget, o
             {connection.retryable ? (
               <button type="button" className="button button-primary" onClick={onRetry}>
                 Retry
+              </button>
+            ) : connection.reason === "not_paired" ? (
+              <button type="button" className="button button-primary" onClick={onPair}>
+                Pair with invitation
               </button>
             ) : (
               <button type="button" className="button button-destructive" onClick={() => setConfirmingForget(true)}>

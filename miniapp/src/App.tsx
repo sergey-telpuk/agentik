@@ -287,7 +287,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
         />
       );
     case "pair":
-      return <PairScreen services={services} api={api} persistence={store.persistence} onPinned={home} onCancel={back} />;
+      return <PairScreen services={services} api={api} persistence={store.persistence} onPinned={(computer) => replace({ name: "computer", computer, session: nextSession() })} onCancel={back} />;
     case "settings":
       return <SettingsScreen api={api} scenarios={scenarios} onCleared={cleared} onBack={back} />;
     case "computer":
@@ -297,6 +297,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
           computer={route.computer}
           connection={connection}
           onRetry={retry}
+          onPair={() => replace({ name: "pair" })}
           onSettings={() => push({ name: "settings" })}
           onForget={() => {
             void api.forgetComputer(route.computer.id).then(home);
