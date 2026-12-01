@@ -1063,13 +1063,14 @@ func (s *Service) handleSessionOpen(ctx context.Context, sess *secure.ManagedSes
 			return
 		}
 		s.sendResult(ctx, sess, req.RequestID, SessionOpenResult{
-			SessionID:      params.SessionID,
-			Title:          title,
-			ProjectID:      pid,
-			Agent:          adp,
-			LastSeq:        lastSeq,
-			Tasks:          turns,
-			TasksTruncated: truncated,
+			SessionID:        params.SessionID,
+			Title:            title,
+			WorkingDirectory: proj.Root,
+			ProjectID:        pid,
+			Agent:            adp,
+			LastSeq:          lastSeq,
+			Tasks:            turns,
+			TasksTruncated:   truncated,
 		})
 		return
 	}
@@ -1090,11 +1091,12 @@ func (s *Service) handleSessionOpen(ctx context.Context, sess *secure.ManagedSes
 	}
 
 	s.sendResult(ctx, sess, req.RequestID, SessionOpenResult{
-		SessionID: sessionID,
-		ProjectID: proj.ID,
-		Agent:     agentName,
-		LastSeq:   0,
-		Tasks:     []TaskView{},
+		SessionID:        sessionID,
+		WorkingDirectory: proj.Root,
+		ProjectID:        proj.ID,
+		Agent:            agentName,
+		LastSeq:          0,
+		Tasks:            []TaskView{},
 	})
 }
 
@@ -1102,11 +1104,12 @@ func (s *Service) handleSessionOpen(ctx context.Context, sess *secure.ManagedSes
 // session, oldest first, so a client can render the conversation after a
 // reconnect without knowing task ids in advance.
 type SessionOpenResult struct {
-	Title     string `json:"title"`
-	SessionID string `json:"session_id"`
-	ProjectID string `json:"project_id"`
-	Agent     string `json:"agent"`
-	LastSeq   int64  `json:"last_seq"`
+	WorkingDirectory string `json:"working_directory"`
+	Title            string `json:"title"`
+	SessionID        string `json:"session_id"`
+	ProjectID        string `json:"project_id"`
+	Agent            string `json:"agent"`
+	LastSeq          int64  `json:"last_seq"`
 	// Tasks holds the most recent turns that fit the frame budget, oldest
 	// first. Prompt and result text are bounded per entry; task.get returns
 	// the full stored text of one turn.

@@ -1,3 +1,6 @@
+import { ChatChanges } from "./ChatChanges";
+import { TerminalScreen } from "./TerminalScreen";
+import type { TelegramRuntime } from "../telegram/runtime";
 /**
  * A conversation with the agent inside one session: the user's messages and
  * the agent's replies as bubbles, and a composer that sends the next message
@@ -18,6 +21,7 @@ import { Turn } from "./Turn";
 
 interface Props {
   readonly api: AgentikApi;
+  readonly runtime?: TelegramRuntime;
   readonly computerId: string;
   readonly projectId: string;
   readonly projectName: string;
@@ -60,6 +64,7 @@ function lastActive(tasks: readonly TaskSummary[]): TaskSummary | null {
 
 export function SessionScreen({
   api,
+  runtime,
   computerId,
   projectId,
   projectName,
@@ -71,6 +76,10 @@ export function SessionScreen({
   onBack,
   onOpenTerminal,
 }: Props) {
+  const [tab, setTab] = useState<"chat" | "changes" | "terminal">("chat");
+  const [terminalOpened, setTerminalOpened] = useState(false);
+  const openTerminal = () => { setTerminalOpened(true); setTab("terminal"); };
+  const [workingDirectory, setWorkingDirectory] = useState("");
   const [chatTitle, setChatTitle] = useState("");
   const [turns, setTurns] = useState<readonly TaskSummary[] | null>(initialTurn === null ? null : [initialTurn]);
   // The freshest state of every turn, from the stream or from a stop request.
@@ -108,7 +117,9 @@ export function SessionScreen({
     void api.getSession(computerId, projectId, sessionId).then((result) => {
       if (cancelled) return;
       if (result.ok) {
+        for (const task of result.value.turns) { if (!observedStates.current.has(task.id)) observedStates.current.set(task.id, task.state); }
         setTurns((previous) => mergeTurns(result.value.turns, previous ?? []));
+        setWorkingDirectory(result.value.workingDirectory ?? "");
         setChatTitle(result.value.title || result.value.turns[0]?.prompt || "Chat");
         setTruncated(result.value.truncated);
         setLoadError(null);
@@ -134,7 +145,14 @@ export function SessionScreen({
     };
   }, [api, computerId, sessionAgent]);
 
+  const observedStates = useRef(new Map<string, TaskSummary["state"]>(initialTurn ? [[initialTurn.id, initialTurn.state]] : []));
+  const [completion, setCompletion] = useState<string | null>(null);
   const onTask = useCallback((task: TaskSummary) => {
+    const previousState = observedStates.current.get(task.id);
+    observedStates.current.set(task.id, task.state);
+    if (previousState !== undefined && !isFinalState(previousState) && isFinalState(task.state)) {
+      setCompletion(task.state === "succeeded" ? "Response finished" : task.state === "cancelled" ? "Response stopped" : "Response needs attention");
+    }
     setLatest((previous) => (previous[task.id] === task ? previous : { ...previous, [task.id]: task }));
   }, []);
 
@@ -289,7 +307,13 @@ export function SessionScreen({
   );
 
   return (
-    <Page title={chatTitle || "Chat"} subtitle={projectName} onBack={onBack} footer={footer} actions={<><RenameChat api={api} computerId={computerId} sessionId={sessionId} title={chatTitle} onSaved={setChatTitle} />{onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={onOpenTerminal} aria-label="Open terminal">Open terminal</button>}</>}>
+    <Page title={chatTitle || "Chat"} subtitle={workingDirectory ? <span className="chat-folder-path"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v13H3z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg><span>{workingDirectory}</span></span> : projectName} onBack={tab === "chat" ? onBack : () => setTab("chat")} footer={tab === "chat" ? footer : undefined} actions={<><RenameChat api={api} computerId={computerId} sessionId={sessionId} title={chatTitle} onSaved={setChatTitle} />{onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={openTerminal} aria-label="Open terminal">Open terminal</button>}</>}>
+      {completion && <div className="chat-completion" role="status"><span>{completion}</span><button type="button" className="icon-button" aria-label="Dismiss notification" onClick={() => setCompletion(null)}>×</button></div>}
+      <div className="chat-tabs" role="tablist" aria-label="Chat views">
+        {(["chat", "changes", "terminal"] as const).map(item => <button type="button" role="tab" key={item} aria-selected={tab === item}
+          onClick={() => item === "terminal" ? openTerminal() : setTab(item)}>{item === "chat" ? "Chat" : item === "changes" ? "Changes" : "Terminal"}</button>)}
+      </div>
+      <div hidden={tab !== "chat"}>
       {loadError !== null && (
         <Notice tone="bad" alert title={turns === null ? "Could not load the chat" : "Could not refresh the chat"}>
           <p>{loadError}</p>
@@ -319,6 +343,9 @@ export function SessionScreen({
         </p>
       )}
 
+      </div>
+      {tab === "changes" && <ChatChanges api={api} computerId={computerId} tasks={tasks} />}
+      {terminalOpened && <div hidden={tab !== "terminal"} className="chat-terminal-panel"><TerminalScreen embedded api={api} {...(runtime ? { runtime } : {})} computerId={computerId} projectId={projectId} projectName={workingDirectory || projectName} active={tab === "terminal"} onBack={() => setTab("chat")} /></div>}
       {pending !== null && sheetFor === pending.id && (
         <ApprovalSheet
           key={pending.id}

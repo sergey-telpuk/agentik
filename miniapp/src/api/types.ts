@@ -251,6 +251,7 @@ export interface StartTaskInput {
  * its prompt, the agent's reply is its outcome.
  */
 export interface SessionView {
+  readonly workingDirectory?: string;
   readonly title?: string;
   readonly sessionId: string;
   readonly projectId: string;

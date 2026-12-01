@@ -150,7 +150,7 @@ describe("App flows on mock data", () => {
     const messages = [...container.querySelectorAll(".bubble-user .bubble-text")].map(p => p.textContent);
     expect(messages.length).toBeGreaterThan(0);
     await click("Open terminal", 100);
-    expect(heading()).toBe("Terminal");
+    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Terminal");
     expect(terminalInputs).toHaveLength(1);
     expect(terminalInputs[0]?.input.projectId).toBe("proj_agentik");
     expect(terminalInputs[0]?.computerId).toBeTruthy();
@@ -158,6 +158,9 @@ describe("App flows on mock data", () => {
     expect(heading()).toBe("Add a health check endpoint to the relay");
     expect([...container.querySelectorAll(".bubble-user .bubble-text")].map(p => p.textContent)).toEqual(messages);
     expect(find("Open terminal")).toBeDefined();
+    await click("Open terminal", 100);
+    expect(terminalInputs).toHaveLength(1);
+    await click("Back", 100);
   });
 
   it("renames a chat and keeps the name when reopened without changing messages", async () => {

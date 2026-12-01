@@ -333,6 +333,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
       }
       return (
         <SessionScreen
+          runtime={services.runtime}
           api={api}
           computerId={route.computer.id}
           projectId={route.projectId}

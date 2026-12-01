@@ -178,6 +178,7 @@ export interface SessionOpenParams {
 }
 
 export interface SessionOpenResult {
+  readonly working_directory?: string;
   readonly title?: string;
   readonly session_id: string;
   readonly project_id: string;

@@ -4,6 +4,7 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"github.com/sergey-telpuk/agentik/daemon/internal/runtime"
+	"path/filepath"
 	"testing"
 )
 
@@ -26,7 +27,11 @@ func TestSessionRenamePersistsWithoutChangingPrompt(t *testing.T) {
 		t.Fatalf("open: %+v", opened.Error)
 	}
 	view := decodeInto[runtime.SessionOpenResult](t, opened.Result)
-	if view.Title != "Мой чат" || len(view.Tasks) != 1 || view.Tasks[0].Prompt != "original prompt" {
+	expectedRoot, err := filepath.EvalSymlinks(h.projDirA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.WorkingDirectory != expectedRoot || view.Title != "Мой чат" || len(view.Tasks) != 1 || view.Tasks[0].Prompt != "original prompt" {
 		t.Fatalf("view: %+v", view)
 	}
 	for _, title := range []string{"", "   ", "bad\nname"} {

@@ -416,6 +416,7 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
         for (const view of opened.tasks ?? []) turns.set(view.task_id, remember(computerId, view));
         return {
           title: opened.title ?? "",
+          workingDirectory: opened.working_directory ?? "",
           sessionId: opened.session_id,
           projectId: opened.project_id,
           turns: [...turns.values()].sort((a, b) => a.createdAt - b.createdAt),

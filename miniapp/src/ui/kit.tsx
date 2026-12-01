@@ -9,7 +9,7 @@ export type Tone = "ok" | "info" | "warn" | "bad" | "neutral";
 
 interface PageProps {
   readonly title: string;
-  readonly subtitle?: string;
+  readonly subtitle?: ReactNode;
   /** Shows an in-app Back button. Telegram's native Back button is managed by App. */
   readonly onBack?: () => void;
   readonly actions?: ReactNode;

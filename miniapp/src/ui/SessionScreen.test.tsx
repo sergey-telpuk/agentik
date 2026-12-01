@@ -86,7 +86,7 @@ function harness(turns: TaskSummary[], results: Record<string, TaskResult>, agen
   const api = {
     backend: "mock",
     listAgents: () => ok(agents),
-    getSession: () => ok({ sessionId: "ses-1", projectId: "proj-1", turns, truncated: false }),
+    getSession: () => ok({ sessionId: "ses-1", projectId: "proj-1", workingDirectory: "/Users/demo/Projects/full directory path", turns, truncated: false }),
     getResult: (_computer: string, taskId: string) => {
       const found = results[taskId];
       return found === undefined
@@ -204,6 +204,8 @@ describe("SessionScreen", () => {
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
 
+    expect(container.querySelector(".chat-folder-path")?.textContent).toBe("/Users/demo/Projects/full directory path");
+    expect(container.querySelector(".chat-completion")).toBeNull();
     expect(container.querySelectorAll(".bubble-user")).toHaveLength(2);
     expect(container.querySelectorAll(".bubble-agent")).toHaveLength(2);
     // A reply that succeeded carries no status chip; the chip is for turns that run or ended otherwise.
@@ -246,6 +248,10 @@ describe("SessionScreen", () => {
     expect(container.querySelector(".bubble-user .bubble-text")?.textContent).toBe(hostile);
     expect(container.querySelector(".bubble-reply")?.textContent).toBe(hostile);
     expect(container.querySelector(".diff")?.textContent).toContain(hostile);
+    await act(async () => { (container.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
+    await flush();
+    expect(container.querySelector('[aria-label="Chat changes"]')?.textContent).toContain(hostile);
+    expect(container.querySelector('[aria-label="Chat changes"] img')).toBeNull();
     expect((window as { pwned?: number }).pwned).toBeUndefined();
   });
 
@@ -269,6 +275,7 @@ describe("SessionScreen", () => {
     });
     expect(h.started).toHaveLength(0);
 
+    await act(async () => { (container.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
     const push = h.streams.get("t1");
     expect(push).toBeDefined();
     const finished = turn("t1", "long job", "succeeded", 0);
@@ -280,6 +287,8 @@ describe("SessionScreen", () => {
     await flush();
     await flush();
 
+    expect(container.querySelector(".chat-completion")?.textContent).toContain("Response finished");
+    await act(async () => { (container.querySelectorAll('[role="tab"]')[0] as HTMLButtonElement).click(); });
     expect(sendButton().disabled).toBe(false);
     expect(container.textContent).not.toContain("Closing the app does not cancel the task");
     expect(container.querySelector(".bubble-reply")?.textContent).toBe("done");

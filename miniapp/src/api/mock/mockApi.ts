@@ -731,7 +731,7 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
         .sort((a, b) => a.createdAt - b.createdAt)
         .map((t) => t.summary());
       if (turns.length === 0) return fail("not_found", "No such conversation on this computer.");
-      const view: SessionView = { title: titles.get(`${computerId}:${sessionId}`) ?? "", sessionId, projectId, turns, truncated: false };
+      const view: SessionView = { workingDirectory: "/Users/demo", title: titles.get(`${computerId}:${sessionId}`) ?? "", sessionId, projectId, turns, truncated: false };
       return ok(view);
     },
 

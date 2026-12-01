@@ -9,6 +9,8 @@ import { createXtermView, type TerminalSize, type TerminalView, type TerminalVie
 
 interface Props {
   readonly api: AgentikApi;
+  readonly active?: boolean;
+  readonly embedded?: boolean;
   readonly runtime?: TelegramRuntime;
   readonly computerId: string;
   readonly projectId: string;
@@ -29,6 +31,11 @@ const KEYS: readonly { readonly label: string; readonly name: string; readonly d
   { label: "Esc", name: "Escape", data: "\x1b" },
   { label: "Tab", name: "Tab", data: "\t" },
   { label: "Ctrl+C", name: "Control C", data: "\x03" },
+  { label: "Ctrl+L", name: "Control L", data: "\x0c" },
+  { label: "Ctrl+A", name: "Control A", data: "\x01" },
+  { label: "Ctrl+E", name: "Control E", data: "\x05" },
+  { label: "Alt+←", name: "Previous word", data: "\x1bb" },
+  { label: "Alt+→", name: "Next word", data: "\x1bf" },
   { label: "Ctrl+D", name: "Control D", data: "\x04" },
   { label: "↑", name: "Arrow up", data: "\x1b[A" },
   { label: "↓", name: "Arrow down", data: "\x1b[B" },
@@ -59,7 +66,7 @@ export function closedText(closed: TerminalClosed): string {
   }
 }
 
-export function TerminalScreen({ runtime, api, computerId, projectId, projectName, createView = createXtermView, onBack }: Props) {
+export function TerminalScreen({ runtime, api, active = true, embedded = false, computerId, projectId, projectName, createView = createXtermView, onBack }: Props) {
   const [expanded, setExpanded] = useState(false);
   const nativeFullscreen = useRef(false);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -79,6 +86,18 @@ export function TerminalScreen({ runtime, api, computerId, projectId, projectNam
   const queueRef = useRef<TerminalInputQueue | null>(null);
   const viewRef = useRef<TerminalView | null>(null);
   const endedRef = useRef(false);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setTimeout(() => {
+      const view = viewRef.current;
+      const id = sessionRef.current;
+      if (!view || !id || endedRef.current) return;
+      const size = view.fit();
+      void api.resizeTerminal(computerId, id, size.cols, size.rows);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [active, api, computerId]);
+
 
   useEffect(() => {
     const host = hostRef.current;
@@ -263,7 +282,7 @@ export function TerminalScreen({ runtime, api, computerId, projectId, projectNam
     <Page
       title="Terminal"
       subtitle={`${projectName} · ${status.label}`}
-      onBack={onBack}
+      {...(!embedded || expanded ? { onBack } : {})}
       actions={<><button type="button" className="icon-button" aria-label={expanded ? "Exit terminal full screen" : "Full screen terminal"} title={expanded ? "Exit full screen" : "Full screen"} aria-pressed={expanded} onClick={() => void toggleFullscreen()}>⛶</button>{phase.kind === "open" && <button type="button" className="icon-button" aria-label="Close terminal" title="Close terminal" onClick={() => void close()}>×</button>}</>}
       footer={
         phase.kind === "closed" || phase.kind === "error" ? (
@@ -311,7 +330,7 @@ export function TerminalScreen({ runtime, api, computerId, projectId, projectNam
       )}
       </section>
       <p className="hint terminal-description">
-        A full shell on the computer in this chat's working folder, running as your user. It ends when you leave this screen,
+        A full shell on the computer in this chat's working folder, running as your user. It ends when you leave this chat,
         lose the connection, or after 30 minutes without activity.
       </p>
     </Page>
