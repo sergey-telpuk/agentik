@@ -3,6 +3,7 @@
  * escapes it; nothing here accepts HTML.
  */
 
+import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 export type Tone = "ok" | "info" | "warn" | "bad" | "neutral";
@@ -146,6 +147,25 @@ export function Sheet({
 }) {
   const id = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      const backdrop = backdropRef.current;
+      if (!backdrop) return;
+      backdrop.style.top = `${viewport.offsetTop}px`;
+      backdrop.style.height = `${viewport.height}px`;
+      backdrop.style.bottom = "auto";
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
@@ -183,8 +203,8 @@ export function Sheet({
     };
   }, []);
 
-  return (
-    <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+  return createPortal(
+    <div ref={backdropRef} className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={id} ref={panelRef}>
         <div className="sheet-grip" aria-hidden="true" />
         <h2 id={id} tabIndex={-1} className="sheet-title">
@@ -193,7 +213,8 @@ export function Sheet({
         <div className="sheet-body">{children}</div>
         {footer !== undefined && <div className="sheet-footer">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

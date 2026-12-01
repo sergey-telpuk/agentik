@@ -1332,8 +1332,7 @@ select.model-chip {
 .sheet {
   width: 100%;
   max-width: 640px;
-  max-height: 88vh;
-  max-height: 88dvh;
+  max-height: calc(100% - max(16px, env(safe-area-inset-top)));
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -1371,6 +1370,7 @@ select.model-chip {
 }
 
 .sheet-body {
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1379,6 +1379,7 @@ select.model-chip {
 }
 
 .sheet-footer {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;

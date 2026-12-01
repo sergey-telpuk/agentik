@@ -24,7 +24,7 @@ async function setup(failSecond = false) {
  return clear;
 }
 async function click(label: string, dialog = false) {
- const scope = dialog ? container.querySelector('[role="dialog"]')! : container;
+ const scope = dialog ? document.body.querySelector('[role="dialog"]')! : container;
  const button = [...scope.querySelectorAll("button")].find(b => b.textContent === label);
  expect(button).toBeDefined(); await act(async () => button!.click());
 }
@@ -34,17 +34,17 @@ it("requires confirmation and clears all connected computers including the final
  await click("Cancel", true); expect(clear).not.toHaveBeenCalled();
  await click("Clear all data"); await click("Clear all data", true);
  expect(clear.mock.calls.map(c => c[0])).toEqual(["one", "two"]);
- expect(container.querySelectorAll(".chat-item")).toHaveLength(0);
- expect(container.textContent).toContain("Start your first chat");
- expect(container.textContent).toContain("History deleted on one, two");
+ expect(document.body.querySelectorAll(".chat-item")).toHaveLength(0);
+ expect(document.body.textContent).toContain("Start your first chat");
+ expect(document.body.textContent).toContain("History deleted on one, two");
 });
 it("keeps failed computers visible and reports partial failures", async () => {
  const clear = await setup(true);
  await click("Clear all data"); await click("Clear all data", true);
  expect(clear).toHaveBeenCalledTimes(2);
- expect(container.querySelectorAll(".chat-item")).toHaveLength(1);
- expect(container.textContent).toContain("two: Stop the active response first.");
- expect(container.textContent).not.toContain("History deleted on");
+ expect(document.body.querySelectorAll(".chat-item")).toHaveLength(1);
+ expect(document.body.textContent).toContain("two: Stop the active response first.");
+ expect(document.body.textContent).not.toContain("History deleted on");
 });
 it("renders history when the computer takes three seconds to answer", async () => {
  vi.useFakeTimers();
@@ -56,6 +56,6 @@ it("renders history when the computer takes three seconds to answer", async () =
   } as unknown as AgentikApi;
   await act(async()=>root.render(<ChatsScreen api={api} now={()=>1000} onComputers={vi.fn()} onOpen={vi.fn()} onNew={vi.fn()} onSettings={vi.fn()} />));
   for(let i=0;i<10;i++) await act(async()=>{ await vi.advanceTimersByTimeAsync(1000); });
-  expect(container.textContent).toContain("Slow chat");
+  expect(document.body.textContent).toContain("Slow chat");
  } finally { vi.useRealTimers(); }
 });

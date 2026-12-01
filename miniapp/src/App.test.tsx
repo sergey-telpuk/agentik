@@ -87,9 +87,9 @@ async function render(s: AppServices): Promise<void> {
 }
 
 function button(label: string): HTMLButtonElement {
-  const all = [...container.querySelectorAll("button")];
+  const all = [...document.body.querySelectorAll("button")];
   const found = all.find((b) => b.textContent === label) ?? all.find((b) => b.textContent?.includes(label) === true);
-  if (found === undefined) throw new Error(`no button "${label}" in: ${container.textContent}`);
+  if (found === undefined) throw new Error(`no button "${label}" in: ${document.body.textContent}`);
   return found;
 }
 
@@ -100,7 +100,7 @@ function button(label: string): HTMLButtonElement {
  */
 async function goToComputers(): Promise<void> {
   for (let i = 0; i < 60; i++) {
-    const link = [...container.querySelectorAll("button")].find(
+    const link = [...document.body.querySelectorAll("button")].find(
       (b) => b.getAttribute("aria-label") === "Computers" || b.textContent === "Pair a computer",
     );
     if (link !== undefined) {
@@ -113,7 +113,7 @@ async function goToComputers(): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
   }
-  throw new Error(`home never offered a way to the computers screen: ${container.textContent}`);
+  throw new Error(`home never offered a way to the computers screen: ${document.body.textContent}`);
 }
 
 async function click(label: string): Promise<void> {
@@ -132,7 +132,7 @@ async function settle(until: () => boolean): Promise<void> {
 }
 
 async function type(value: string): Promise<void> {
-  const area = container.querySelector("textarea");
+  const area = document.body.querySelector("textarea");
   if (area === null) throw new Error("no textarea");
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, value);
@@ -140,40 +140,40 @@ async function type(value: string): Promise<void> {
   });
 }
 
-const has = (text: string): boolean => container.textContent?.includes(text) === true;
+const has = (text: string): boolean => document.body.textContent?.includes(text) === true;
 
 describe("App", () => {
   it("shows the explicit unsupported state and cannot start pairing", async () => {
     await render(services(null));
-    expect(container.textContent).toContain("Persistent access is not supported on this device");
+    expect(document.body.textContent).toContain("Persistent access is not supported on this device");
     expect(button("Connect a computer").disabled).toBe(true);
   });
 
   it("pairs and pins a computer, then lists it without status text", async () => {
     await render(services(new MemoryBackend()));
-    expect(container.textContent).toContain("No computers paired yet");
+    expect(document.body.textContent).toContain("No computers paired yet");
     // The live backend is not labelled as demo data.
-    expect(container.textContent).not.toContain("Demo data");
+    expect(document.body.textContent).not.toContain("Demo data");
 
     await click("Connect a computer");
     await type(asText(validWire()));
     await click("Check invitation");
     await settle(() => has("not trusted yet"));
-    expect(container.textContent).toContain("not trusted yet");
+    expect(document.body.textContent).toContain("not trusted yet");
 
     await click("Pin this computer");
     // Pinning returns home (the conversation list); the computers screen is
     // one step further.
     await goToComputers();
-    await settle(() => container.querySelector("li.computer-row") !== null);
+    await settle(() => document.body.querySelector("li.computer-row") !== null);
     // The list row shows the computer, but no status text.
-    expect(container.querySelector("li.computer-row .button-primary")?.textContent).toBe("OPEN");
-    expect(container.textContent).not.toContain("pending confirmation");
+    expect(document.body.querySelector("li.computer-row .button-primary")?.textContent).toBe("OPEN");
+    expect(document.body.textContent).not.toContain("pending confirmation");
 
     await click("OPEN");
     // The computer's own screen carries the confirmation step.
     await settle(() => has("Confirm on computer"));
-    expect(container.textContent).toContain("Confirm on computer");
+    expect(document.body.textContent).toContain("Confirm on computer");
   });
 
   it("rejects an expired invitation with a readable message", async () => {
@@ -181,9 +181,9 @@ describe("App", () => {
     await click("Connect a computer");
     await type(asText(validWire({ expires_at: NOW_MS / 1000 - 10 })));
     await click("Check invitation");
-    await settle(() => container.querySelector('[role="alert"]') !== null);
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("expired");
-    expect(container.textContent).not.toContain("Pin this computer");
+    await settle(() => document.body.querySelector('[role="alert"]') !== null);
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain("expired");
+    expect(document.body.textContent).not.toContain("Pin this computer");
   });
 
   it("checks a scanned invitation and rejects a tampered scan", async () => {
@@ -208,14 +208,14 @@ describe("App", () => {
     await click("Connect a computer");
 
     await click("Scan QR code");
-    await settle(() => container.querySelector('[role="alert"]') !== null);
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("signature");
-    expect(container.textContent).not.toContain("Pin this computer");
+    await settle(() => document.body.querySelector('[role="alert"]') !== null);
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain("signature");
+    expect(document.body.textContent).not.toContain("Pin this computer");
 
     await click("Scan QR code");
     await settle(() => has("not trusted yet"));
-    expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.querySelector("dl")?.textContent).toContain(String(wire["device_id"]));
+    expect(document.body.querySelector('[role="alert"]')).toBeNull();
+    expect(document.body.querySelector("dl")?.textContent).toContain(String(wire["device_id"]));
     expect(prompts).toHaveLength(2);
   });
 
@@ -225,8 +225,8 @@ describe("App", () => {
     const wire = validWire();
     await type(asText(wire));
     await click("Check invitation");
-    await settle(() => container.querySelector("dl") !== null);
-    const summary = container.querySelector("dl")?.textContent ?? "";
+    await settle(() => document.body.querySelector("dl") !== null);
+    const summary = document.body.querySelector("dl")?.textContent ?? "";
     expect(summary).toContain(String(wire["device_id"]));
     expect(summary).not.toContain(String(wire["invitation_secret"]));
     expect(summary).not.toContain(String(wire["invitation_id"]));
@@ -305,29 +305,29 @@ describe("App", () => {
     // Pinning returns home (the conversation list); the computers screen is
     // one step further.
     await goToComputers();
-    await settle(() => container.querySelector("li.computer-row") !== null);
+    await settle(() => document.body.querySelector("li.computer-row") !== null);
 
     await click("OPEN");
     await settle(() => has("ab:cd:ef:01"));
-    expect(container.textContent).toContain("waiting for confirmation");
+    expect(document.body.textContent).toContain("waiting for confirmation");
 
     // The operator confirms the phone on the computer.
     paired = true;
     daemon.push({ v: 1, type: "event", event: "pair.updated", data: { device_id: deviceId, state: "paired" } });
     await settle(() => has("Open chats"));
-    expect(container.textContent).toContain("secure session");
-    expect(container.textContent).toContain("Codex 0.160.0");
+    expect(document.body.textContent).toContain("secure session");
+    expect(document.body.textContent).toContain("Codex 0.160.0");
 
     await click("Open chats");
     await settle(() => has("New chat"));
-    expect(container.textContent).not.toContain("Projects");
+    expect(document.body.textContent).not.toContain("Projects");
     await click("New chat");
     await settle(() => has("Version 0.160.0"));
     await type("Fix bug");
     await click("Send");
     await settle(() => has("Closing the app does not cancel the task"));
-    await settle(() => container.querySelector(".chip-label")?.textContent === "Thinking…");
-    expect(container.querySelector(".chip-label")?.textContent).toBe("Thinking…");
+    await settle(() => document.body.querySelector(".chip-label")?.textContent === "Thinking…");
+    expect(document.body.querySelector(".chip-label")?.textContent).toBe("Thinking…");
 
     daemon.push(
       sessionEvent({
@@ -340,15 +340,15 @@ describe("App", () => {
       }),
     );
     await settle(() => has("Looking at the failing test"));
-    expect(container.textContent).toContain("Looking at the failing test");
+    expect(document.body.textContent).toContain("Looking at the failing test");
 
     await click("Stop response");
-    const confirm = [...(container.querySelector('[role="dialog"]')?.querySelectorAll("button") ?? [])].find(
+    const confirm = [...(document.body.querySelector('[role="dialog"]')?.querySelectorAll("button") ?? [])].find(
       (b) => b.textContent === "Stop response",
     );
     await act(async () => confirm?.click());
-    await settle(() => container.querySelector(".chip-label")?.textContent === "stop requested");
-    expect(container.querySelector(".chip-label")?.textContent).toBe("stop requested");
+    await settle(() => document.body.querySelector(".chip-label")?.textContent === "stop requested");
+    expect(document.body.querySelector(".chip-label")?.textContent).toBe("stop requested");
     expect(daemon.requests.some((r) => r.method === "task.cancel")).toBe(true);
 
     // The pin is confirmed, and the one-time secret was never persisted anywhere.

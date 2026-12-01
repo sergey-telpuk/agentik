@@ -139,7 +139,7 @@ async function render(h: Harness, newRequestId: () => string = () => "req"): Pro
 }
 
 function composer(): HTMLTextAreaElement {
-  const area = container.querySelector<HTMLTextAreaElement>("textarea.composer-input");
+  const area = document.body.querySelector<HTMLTextAreaElement>("textarea.composer-input");
   if (area === null) throw new Error("no composer");
   return area;
 }
@@ -152,13 +152,13 @@ async function typeMessage(value: string): Promise<void> {
 }
 
 function sendButton(): HTMLButtonElement {
-  const found = [...container.querySelectorAll("button")].find((b) => b.classList.contains("composer-send"));
+  const found = [...document.body.querySelectorAll("button")].find((b) => b.classList.contains("composer-send"));
   if (found === undefined) throw new Error("no send button");
   return found;
 }
 
 function chip(): HTMLSelectElement | null {
-  return container.querySelector<HTMLSelectElement>("select.model-chip");
+  return document.body.querySelector<HTMLSelectElement>("select.model-chip");
 }
 
 function chipLabel(): string | undefined {
@@ -186,11 +186,11 @@ describe("SessionScreen", () => {
   it.each([["claude", "Claude Code"], ["cursor-agent", "Cursor Agent"]])("keeps %s for the reply label and follow-up", async (agent, name) => {
     const h = harness([{ ...turn("t1", "hello", "succeeded", 0), agent }], { t1: result("t1", "succeeded", "answer") }, [{ id: agent, name, status: "available", version: "1", models: [] }]);
     await render(h);
-    expect(container.querySelector(".bubble-sender")?.textContent).toBe(name);
+    expect(document.body.querySelector(".bubble-sender")?.textContent).toBe(name);
     await typeMessage("continue");
     await send();
     expect(h.started[0]?.agent).toBe(agent);
-    expect([...container.querySelectorAll(".bubble-sender")].map(el => el.textContent)).toEqual([name, name]);
+    expect([...document.body.querySelectorAll(".bubble-sender")].map(el => el.textContent)).toEqual([name, name]);
   });
   it("renders the turns of a session in order, as user and agent bubbles", async () => {
     const h = harness(
@@ -199,21 +199,21 @@ describe("SessionScreen", () => {
     );
     await render(h);
 
-    const text = container.textContent ?? "";
+    const text = document.body.textContent ?? "";
     const at = ["first question", "first answer", "second question", "second answer"].map((s) => text.indexOf(s));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
 
-    expect(container.querySelector(".chat-folder-path")?.textContent).toBe("/Users/demo/Projects/full directory path");
-    expect(container.querySelector(".chat-completion")).toBeNull();
-    expect(container.querySelectorAll(".bubble-user")).toHaveLength(2);
-    expect(container.querySelectorAll(".bubble-agent")).toHaveLength(2);
+    expect(document.body.querySelector(".chat-folder-path")?.textContent).toBe("/Users/demo/Projects/full directory path");
+    expect(document.body.querySelector(".chat-completion")).toBeNull();
+    expect(document.body.querySelectorAll(".bubble-user")).toHaveLength(2);
+    expect(document.body.querySelectorAll(".bubble-agent")).toHaveLength(2);
     // A reply that succeeded carries no status chip; the chip is for turns that run or ended otherwise.
-    expect(container.querySelectorAll(".bubble-agent .chip")).toHaveLength(0);
+    expect(document.body.querySelectorAll(".bubble-agent .chip")).toHaveLength(0);
     // Only the reply with a diff lists changed files; both replies can be copied.
-    expect(container.querySelectorAll(".bubble-changes")).toHaveLength(1);
-    expect(container.querySelector(".bubble-changes")?.textContent).toContain("src/a.ts");
-    expect([...container.querySelectorAll("button")].filter((b) => b.textContent === "Copy")).toHaveLength(2);
+    expect(document.body.querySelectorAll(".bubble-changes")).toHaveLength(1);
+    expect(document.body.querySelector(".bubble-changes")?.textContent).toContain("src/a.ts");
+    expect([...document.body.querySelectorAll("button")].filter((b) => b.textContent === "Copy")).toHaveLength(2);
   });
 
   it("sends a follow-up into the same session with a fresh request id each time", async () => {
@@ -230,7 +230,7 @@ describe("SessionScreen", () => {
       { projectId: "proj-1", agent: "codex", prompt: "and then?", requestId: "req-1", sessionId: "ses-1", queue: true },
       { projectId: "proj-1", agent: "codex", prompt: "one more thing", requestId: "req-2", sessionId: "ses-1", queue: true },
     ]);
-    const prompts = [...container.querySelectorAll(".bubble-user .bubble-text")].map((p) => p.textContent);
+    const prompts = [...document.body.querySelectorAll(".bubble-user .bubble-text")].map((p) => p.textContent);
     expect(prompts).toEqual(["first question", "and then?", "one more thing"]);
     expect(composer().value).toBe("");
   });
@@ -242,16 +242,16 @@ describe("SessionScreen", () => {
     });
     await render(h);
 
-    expect(container.querySelector("img:not(.brand-icon)")).toBeNull();
-    expect(container.querySelector("script")).toBeNull();
-    expect(container.querySelector(".bubble-text b, .bubble-reply b")).toBeNull();
-    expect(container.querySelector(".bubble-user .bubble-text")?.textContent).toBe(hostile);
-    expect(container.querySelector(".bubble-reply")?.textContent).toBe(hostile);
-    expect(container.querySelector(".diff")?.textContent).toContain(hostile);
-    await act(async () => { (container.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
+    expect(document.body.querySelector("img:not(.brand-icon)")).toBeNull();
+    expect(document.body.querySelector("script")).toBeNull();
+    expect(document.body.querySelector(".bubble-text b, .bubble-reply b")).toBeNull();
+    expect(document.body.querySelector(".bubble-user .bubble-text")?.textContent).toBe(hostile);
+    expect(document.body.querySelector(".bubble-reply")?.textContent).toBe(hostile);
+    expect(document.body.querySelector(".diff")?.textContent).toContain(hostile);
+    await act(async () => { (document.body.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
     await flush();
-    expect(container.querySelector('[aria-label="Chat changes"]')?.textContent).toContain(hostile);
-    expect(container.querySelector('[aria-label="Chat changes"] img')).toBeNull();
+    expect(document.body.querySelector('[aria-label="Chat changes"]')?.textContent).toContain(hostile);
+    expect(document.body.querySelector('[aria-label="Chat changes"] img')).toBeNull();
     expect((window as { pwned?: number }).pwned).toBeUndefined();
   });
 
@@ -261,15 +261,15 @@ describe("SessionScreen", () => {
 
     await typeMessage("next message");
     expect(queueButton().disabled).toBe(false);
-    expect(container.textContent).toContain("Next messages are queued");
-    expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Thinking…");
-    expect(container.querySelector(".broccoli-spinner")).not.toBeNull();
-    expect(container.querySelector("details[open]")).toBeNull();
+    expect(document.body.textContent).toContain("Next messages are queued");
+    expect(document.body.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Thinking…");
+    expect(document.body.querySelector(".broccoli-spinner")).not.toBeNull();
+    expect(document.body.querySelector("details[open]")).toBeNull();
     // Stopping stays available inside the conversation.
-    expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Stop response")).toBe(true);
-    expect(container.textContent?.match(/Continues on your computer\./g)).toHaveLength(1);
+    expect([...document.body.querySelectorAll("button")].some((b) => b.textContent === "Stop response")).toBe(true);
+    expect(document.body.textContent?.match(/Continues on your computer\./g)).toHaveLength(1);
 
-    await act(async () => { (container.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
+    await act(async () => { (document.body.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
     const push = h.streams.get("t1");
     expect(push).toBeDefined();
     const finished = turn("t1", "long job", "succeeded", 0);
@@ -281,11 +281,11 @@ describe("SessionScreen", () => {
     await flush();
     await flush();
 
-    expect(container.querySelector(".chat-completion")?.textContent).toContain("Response finished");
-    await act(async () => { (container.querySelectorAll('[role="tab"]')[0] as HTMLButtonElement).click(); });
+    expect(document.body.querySelector(".chat-completion")?.textContent).toContain("Response finished");
+    await act(async () => { (document.body.querySelectorAll('[role="tab"]')[0] as HTMLButtonElement).click(); });
     expect(sendButton().disabled).toBe(false);
-    expect(container.textContent).not.toContain("Closing the app does not cancel the task");
-    expect(container.querySelector(".bubble-reply")?.textContent).toBe("done");
+    expect(document.body.textContent).not.toContain("Closing the app does not cancel the task");
+    expect(document.body.querySelector(".bubble-reply")?.textContent).toBe("done");
   });
 
   it("queues the chosen model on the computer while the current response runs", async () => {
@@ -317,9 +317,9 @@ describe("SessionScreen", () => {
     const spy = vi.spyOn(h.api, "respondApproval");
     await render(h);
 
-    expect(container.querySelector('[role="dialog"]')?.textContent).toContain("npm ci");
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("npm ci");
     expect(queueButton().disabled).toBe(true);
-    const approve = [...container.querySelectorAll("button")].find((b) => b.textContent === "Approve");
+    const approve = [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Approve");
     await act(async () => approve?.click());
     await flush();
     expect(spy).toHaveBeenCalledWith("comp-1", { taskId: "t1", approvalId: "apr-1", decision: "approve" });
@@ -329,8 +329,8 @@ describe("SessionScreen", () => {
     const h = harness([{ ...turn("t1", "work", "awaiting_approval", 0), pendingApproval: pending }], {});
     const spy = vi.spyOn(h.api, "respondApproval");
     await render(h);
-    expect(container.querySelector('[role="dialog"]')?.textContent).toContain(pending.scope);
-    const allow = [...container.querySelectorAll("button")].find(button => button.textContent === "Allow for this chat");
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(pending.scope);
+    const allow = [...document.body.querySelectorAll("button")].find(button => button.textContent === "Allow for this chat");
     expect(allow).toBeDefined();
     await act(async () => allow?.click());
     expect(spy).toHaveBeenCalledWith("comp-1", { taskId: "t1", approvalId: "apr-folder", decision: "approve", rememberSession: true });
@@ -426,4 +426,4 @@ describe("SessionScreen", () => {
   });
 });
 
-function queueButton(): HTMLButtonElement { return container.querySelector(".composer-send") as HTMLButtonElement; }
+function queueButton(): HTMLButtonElement { return document.body.querySelector(".composer-send") as HTMLButtonElement; }

@@ -21,11 +21,11 @@ afterEach(() => {
 });
 
 function button(label: string): HTMLButtonElement {
-  const all = [...container.querySelectorAll("button")];
+  const all = [...document.body.querySelectorAll("button")];
   const found =
     all.find((b) => b.textContent === label || b.getAttribute("aria-label") === label) ??
     all.find((b) => b.textContent?.includes(label) === true);
-  if (found === undefined) throw new Error(`no button "${label}" in: ${container.textContent}`);
+  if (found === undefined) throw new Error(`no button "${label}" in: ${document.body.textContent}`);
   return found;
 }
 
@@ -63,7 +63,7 @@ describe("FoldersScreen", () => {
       projects,
     );
 
-    expect(container.textContent).toContain("No folders yet.");
+    expect(document.body.textContent).toContain("No folders yet.");
     await act(async () => {
       button("Add a folder").click();
     });
@@ -72,7 +72,7 @@ describe("FoldersScreen", () => {
     });
 
     // The computer offers what it has; nobody has to know the path.
-    expect(container.textContent).toContain("my-app");
+    expect(document.body.textContent).toContain("my-app");
     projects = [{ id: "p1", name: "my-app", activeTasks: 0 }];
     await act(async () => {
       button("Add").click();
@@ -92,7 +92,7 @@ describe("FoldersScreen", () => {
       await Promise.resolve();
     });
     // The folder becomes an agent's working directory; that is worth stating.
-    expect(container.textContent).toContain("runs with your permissions");
+    expect(document.body.textContent).toContain("runs with your permissions");
   });
 
   it("reports why the computer refused a folder", async () => {
@@ -115,7 +115,7 @@ describe("FoldersScreen", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(container.textContent).toContain("No such directory");
+    expect(document.body.textContent).toContain("No such directory");
   });
 
   it("asks before removing a folder and keeps the conversations", async () => {
@@ -127,7 +127,7 @@ describe("FoldersScreen", () => {
     await act(async () => {
       button("Remove folder: my-app").click();
     });
-    expect(container.querySelector('[role="dialog"]')?.textContent).toContain("conversations that ran there are kept");
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("conversations that ran there are kept");
     expect(removed).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -141,6 +141,6 @@ describe("FoldersScreen", () => {
 
   it("shows that an agent is working in a folder", async () => {
     await show({}, [{ id: "p1", name: "busy-app", activeTasks: 2 }]);
-    expect(container.textContent).toContain("2 agents working");
+    expect(document.body.textContent).toContain("2 agents working");
   });
 });
