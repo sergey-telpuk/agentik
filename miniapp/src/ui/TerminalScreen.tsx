@@ -221,7 +221,7 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
       title="Terminal"
       subtitle={projectName}
       onBack={onBack}
-      actions={<><StatusChip tone={status.tone} label={status.label} pulse={phase.kind === "opening"} />{phase.kind === "open" && <button type="button" className="button button-ghost" onClick={() => void close()}>Close terminal</button>}</>}
+      actions={<><StatusChip tone={status.tone} label={status.label} pulse={phase.kind === "opening"} />{phase.kind === "open" && <button type="button" className="icon-button" aria-label="Close terminal" title="Close terminal" onClick={() => void close()}>×</button>}</>}
       footer={
         phase.kind === "closed" || phase.kind === "error" ? (
           <button type="button" className="button button-primary button-block" onClick={reopen}>
