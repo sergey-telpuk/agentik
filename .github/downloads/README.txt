@@ -41,7 +41,20 @@ in that folder, and run ./agentik -pair. Scan the printed QR code and approve
 the phone locally with y. Ctrl+C stops the process. Install and authenticate
 your chosen agent CLI under the same Linux account first.
 
-The executable is built by CI with CGO disabled. Linux currently uses the
-terminal interface, not the macOS graphical window. State is stored in
+The executable is built by CI with CGO disabled. These standalone archives use the
+terminal interface; desktop installers are described below. State is stored in
 $XDG_CONFIG_HOME/agentik, defaulting to ~/.config/agentik. Working folders,
 chats, agent selection and remote terminal are served by the same daemon.
+
+Linux desktop window (Debian / Ubuntu)
+--------------------------------------
+Download Agentik-linux-amd64.deb or Agentik-linux-arm64.deb. Open it with your
+software installer, or run sudo apt install ./Agentik-linux-amd64.deb using
+the correct filename. Launch Agentik from the applications menu as your normal
+user. GTK, Python and QR dependencies are installed through the package manager.
+
+The window supports QR pairing, computer naming, connected-phone controls,
+Start/Stop and history maintenance. Closing the window stops the daemon.
+The separately installed agentik-cli command is for terminal use; do not run
+it at the same time as the desktop window. Other distributions currently have
+standalone CLI archives, not native desktop installer packages.

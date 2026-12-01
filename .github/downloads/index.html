@@ -31,15 +31,16 @@ Closing the window stops Agentik. Your pairings and chats remain saved.</p>
 <p><strong>First launch:</strong> this build is not Developer ID signed or notarized.
 If macOS blocks it, use System Settings → Privacy &amp; Security → Open Anyway
 only if you trust this download. No Terminal commands are needed.</p>
-<h2>Linux</h2>
+<h2>Linux desktop — Debian / Ubuntu</h2>
 <ul>
-  <li><a href="Agentik-linux-amd64.tar.gz">Download Agentik for Linux x86-64</a></li>
-  <li><a href="Agentik-linux-arm64.tar.gz">Download Agentik for Linux ARM64</a></li>
+  <li><a href="Agentik-linux-amd64.deb">Download the Linux desktop app (x86-64)</a></li>
+  <li><a href="Agentik-linux-arm64.deb">Download the Linux desktop app (ARM64)</a></li>
 </ul>
-<p>The Linux package runs in a terminal; the native graphical window is currently macOS-only.</p>
-<pre>tar -xzf Agentik-linux-amd64.tar.gz
-./agentik -pair</pre>
-<p>Use the ARM64 archive on ARM machines. Scan the printed QR, then approve the phone locally with <code>y</code>. Stop with Ctrl+C. State is stored under <code>$XDG_CONFIG_HOME/agentik</code> (default <code>~/.config/agentik</code>).</p>
+<p>Open the downloaded package in your software installer, then launch <strong>Agentik</strong> from the applications menu. The native window shows the QR code, connected phones, history storage and Start / Stop controls.</p>
+<p>If your desktop has no package installer, install with <code>sudo apt install ./Agentik-linux-amd64.deb</code> (use the ARM64 filename on ARM). Dependencies are installed by the package manager. Run Agentik as your normal user.</p>
+<p>State is stored under <code>$XDG_CONFIG_HOME/agentik</code> (default <code>~/.config/agentik</code>). Closing the window stops the daemon.</p>
+<h3>Linux standalone CLI</h3>
+<p>For other distributions or terminal use: <a href="Agentik-linux-amd64.tar.gz">x86-64 archive</a> · <a href="Agentik-linux-arm64.tar.gz">ARM64 archive</a>. Extract and run <code>./agentik -pair</code>. These archives do not include the graphical window.</p>
 <h2>More downloads</h2>
 <ul>
   <li><a href="SHA256SUMS">SHA256 checksums</a></li>

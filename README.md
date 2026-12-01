@@ -16,9 +16,13 @@ The desktop window starts the daemon automatically. Stop/Start controls it; clos
 
 ## Linux
 
-CI also publishes [Linux downloads](https://sergey-telpuk.github.io/agentik/downloads/) for x86-64 (`amd64`) and ARM64. Extract the matching `Agentik-linux-*.tar.gz` archive and run `./agentik -pair` in a terminal. Approve the phone locally after scanning the printed QR code. Stop with Ctrl+C.
+CI publishes native GTK desktop applications for Debian/Ubuntu, for x86-64 (`amd64`) and ARM64. Download the matching `.deb` from the [downloads page](https://sergey-telpuk.github.io/agentik/downloads/), open it in your software installer, then launch **Agentik** from the applications menu. If a graphical installer is unavailable, use `sudo apt install ./Agentik-linux-amd64.deb` with the matching filename. Run the application as your normal user.
 
-Linux currently has a terminal-based host; the native desktop window is macOS-only. Agentik state is stored in `$XDG_CONFIG_HOME/agentik`, defaulting to `~/.config/agentik`. Install and authenticate agent CLIs under the account running Agentik. CI tests the daemon on Linux and smoke-tests the built x86-64 executable; ARM64 binaries are cross-compiled.
+The window includes QR pairing, computer name, Start/Stop, connected phones, individual disconnection, access reset, and history/database controls. Closing it stops the daemon. Package dependencies install the GTK/Python runtime; it is not a dependency-free standalone executable.
+
+State is stored in `$XDG_CONFIG_HOME/agentik`, defaulting to `~/.config/agentik`. Install and authenticate agent CLIs under the account running Agentik. Other distributions can use the separate `Agentik-linux-*.tar.gz` CLI archives: extract and run `./agentik -pair`. These archives do not contain the desktop window.
+
+CI tests the GTK window under Xvfb with a disposable daemon, including pairing display, confirmations and child-process shutdown. It installs and smoke-tests the x86-64 package. ARM64 daemon binaries are cross-compiled; testing on a physical ARM64 Linux desktop remains necessary.
 
 ## Chats and terminal
 
@@ -56,6 +60,7 @@ Requirements: Node.js 22.13 or later, Go as pinned in `daemon/go.mod`, and Xcode
 | `daemon/` | Go runtime, installed-agent adapters, SQLite storage, pairing and terminal |
 | `relay/` | Signaling relay |
 | `desktop/macos/` | Native AppKit application and packaging |
+| `desktop/linux/` | Native GTK application, tests and Debian/Ubuntu packaging |
 | `.github/workflows/` | Validation and publication workflows |
 
 Install and start the frontend:

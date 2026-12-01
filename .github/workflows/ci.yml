@@ -73,3 +73,17 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  linux-desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native desktop test dependencies
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 python3-qrcode python3-pil xvfb xauth
+      - name: Test GTK window and process lifecycle
+        run: xvfb-run -a /usr/bin/python3 -m unittest discover -s desktop/linux -p 'test_*.py' -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-desktop-preview
+          path: /tmp/agentik-linux-desktop.png

@@ -107,8 +107,37 @@ jobs:
           path: downloads
           if-no-files-found: error
 
+  linux-app:
+    needs: daemon
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: daemon-downloads
+          path: downloads
+      - name: Install native desktop test dependencies
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 python3-qrcode python3-pil xvfb xauth desktop-file-utils
+      - name: Test native Linux window
+        run: xvfb-run -a /usr/bin/python3 -m unittest discover -s desktop/linux -p 'test_*.py' -v
+      - name: Package Linux desktop applications
+        run: |
+          set -euo pipefail
+          version="sha-$(git rev-parse --short HEAD)"
+          for arch in amd64 arm64; do
+            bash desktop/linux/package.sh "downloads/agentik-linux-$arch" "$arch" "$version" downloads
+          done
+          sudo dpkg -i downloads/Agentik-linux-amd64.deb
+          agentik-cli -version
+          desktop-file-validate /usr/share/applications/com.agentik.desktop.desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-desktop-downloads
+          path: downloads/*.deb
+          if-no-files-found: error
+
   build:
-    needs: macos-app
+    needs: [macos-app, linux-app]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -134,6 +163,12 @@ jobs:
           name: macos-downloads
           # Resolved from the repository root, not from working-directory.
           path: ${{ env.SITE_DIR }}/${{ env.DOWNLOADS_SUBDIR }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-desktop-downloads
+          path: ${{ env.SITE_DIR }}/${{ env.DOWNLOADS_SUBDIR }}
+      - name: Add Linux desktop checksums
+        run: cd dist/downloads && sha256sum *.deb >> SHA256SUMS
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
