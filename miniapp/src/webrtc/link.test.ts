@@ -56,9 +56,10 @@ describe("openDataChannelLink", () => {
 
     const offer = rig.signaling.sent.find((s) => s.kind === "offer");
     expect(JSON.parse(new TextDecoder().decode(offer?.data))).toEqual({ v: SIGNAL_VERSION, sdp: sdpWithFingerprint(0xa1) });
+    expect(rig.pc().config.iceTransportPolicy).toBe("relay");
     expect(rig.pc().channel?.label).toBe("agentik");
     expect(rig.pc().channel?.binaryType).toBe("arraybuffer");
-    expect(rig.pc().config.iceServers).toEqual([{ urls: ["stun:static.example:3478"] }]);
+    expect(rig.pc().config.iceServers).toEqual([]);
 
     answer(rig);
     await vi.waitFor(() => expect(rig.pc().remoteDescription?.type).toBe("answer"));
@@ -82,14 +83,13 @@ describe("openDataChannelLink", () => {
         v: 1,
         servers: [
           { urls: ["stun:s.example:3478"] },
-          { urls: ["turn:t.example:3478"], username: "1800000300:agentik", credential: "c2VjcmV0" },
+          { urls: ["turns:t.example:5349"], username: "1800000300:agentik", credential: "c2VjcmV0" },
         ],
       }),
     );
     await offered(rig);
     expect(rig.pc().config.iceServers).toEqual([
-      { urls: ["stun:s.example:3478"] },
-      { urls: ["turn:t.example:3478"], username: "1800000300:agentik", credential: "c2VjcmV0" },
+      { urls: ["turns:t.example:5349"], username: "1800000300:agentik", credential: "c2VjcmV0" },
     ]);
   });
 
@@ -108,10 +108,11 @@ describe("openDataChannelLink", () => {
   it("sends gathered candidates as ice signals, after the offer", async () => {
     const rig = start();
     await vi.waitFor(() => expect(rig.pcs).toHaveLength(1));
+    rig.pc().gather({ candidate: "candidate:0 1 UDP 1 10.0.0.1 9 typ host", sdpMid: "0", sdpMLineIndex: 0 });
     // Gathered before the offer finished going out.
-    rig.pc().gather({ candidate: "candidate:1 1 UDP 1 10.0.0.1 9 typ host", sdpMid: "0", sdpMLineIndex: 0 });
+    rig.pc().gather({ candidate: "candidate:1 1 UDP 1 192.0.2.1 9 typ relay", sdpMid: "0", sdpMLineIndex: 0 });
     await offered(rig);
-    rig.pc().gather({ candidate: "candidate:2 1 UDP 1 10.0.0.2 9 typ host", sdpMid: "0", sdpMLineIndex: 0 });
+    rig.pc().gather({ candidate: "candidate:2 1 UDP 1 192.0.2.2 9 typ relay", sdpMid: "0", sdpMLineIndex: 0 });
     await vi.waitFor(() => expect(rig.signaling.sent.filter((s) => s.kind === "ice")).toHaveLength(2));
     expect(rig.signaling.sent[0]?.kind).toBe("offer");
   });

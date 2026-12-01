@@ -46,8 +46,8 @@ function GetStarted() {
         <ol className="steps">
           <li>Download the ZIP for your Mac and open it.</li>
           <li>Move Agentik.app to Applications, then double-click it.</li>
-          <li>Paste the invitation or scan the QR code here.</li>
-          <li>Confirm the pairing with “y” in the Agentik window. Closing the window stops Agentik.</li>
+          <li>Choose New QR code on the computer, then paste the invitation or scan it here.</li>
+          <li>Approve the device with Allow in the Agentik window. Closing the window stops Agentik.</li>
         </ol>
       </Section>
       <Section title="How secure it is">
@@ -57,8 +57,7 @@ function GetStarted() {
             cannot connect.
           </li>
           <li>
-            Messages between your phone and the computer are encrypted end to end (Noise protocol) and go over a direct
-            WebRTC connection. The relay only helps the two find each other and never carries your messages.
+            Messages between your phone and the computer are encrypted end to end (Noise protocol) and travel over WebRTC through TURN over TLS. The signaling relay never receives their plaintext.
           </li>
           <li>
             This phone pins the computer&rsquo;s key when you pair. The handshake also binds both ends of the
@@ -67,22 +66,19 @@ function GetStarted() {
           <li>The daemon runs no server: it connects outwards to the relay and accepts no incoming connections.</li>
           <li>
             The relay sees no message contents, but it does see metadata: network addresses, timing and message sizes.
-            A TURN operator, if one is used, sees the same about encrypted traffic.
+            The TURN operator sees source addresses and encrypted traffic volume.
           </li>
           <li>
-            Some networks block direct connections. Your phone then cannot reach the computer unless a TURN server is
-            configured, either your own or a provider.
+            A reachable TLS TURN service is required. Direct connections are disabled to protect IP addresses.
           </li>
           <li>
             Agents are not local models: Codex and similar tools send your code and prompts to their own provider.
           </li>
           <li>
-            The files are built from the public source by GitHub Actions. Check the SHA256 checksum before you run a
-            file.
+            GitHub Actions builds the files and signs artifact attestations. Verify the attestation and SHA256 checksum before running a file.
           </li>
           <li>
-            The files are not signed yet. Your operating system may ask you to confirm the first run if you download in
-            a browser.
+            macOS packages are not Developer ID signed or notarized. macOS may still ask you to approve the first run.
           </li>
         </ul>
       </Section>

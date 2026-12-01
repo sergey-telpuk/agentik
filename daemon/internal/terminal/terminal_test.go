@@ -481,3 +481,13 @@ func TestLimits(t *testing.T) {
 		t.Fatalf("session over the limit: %v", err)
 	}
 }
+
+func TestTerminalDoesNotInheritAgentikSecrets(t *testing.T) {
+	env := append(quietEnv(t), "AGENTIK_TURN_SECRET=test-secret", "AGENTIK_TURN_TOKEN=test-token")
+	m := NewManager(Config{Shell: testShell(t), Env: env, Logf: t.Logf})
+	t.Cleanup(func() { m.CloseAll(ReasonShutdown) })
+	info := openShell(t, m, testOwner, realDir(t))
+	reader := newReader(t, m, testOwner, info.ID)
+	typeLine(t, m, testOwner, info.ID, `printf 'SECRET_CHECK:%s:%s\n' "${AGENTIK_TURN_SECRET-unset}" "${AGENTIK_TURN_TOKEN-unset}"`)
+	reader.until(`(?m)^SECRET_CHECK:unset:unset\r?$`, 5*time.Second)
+}

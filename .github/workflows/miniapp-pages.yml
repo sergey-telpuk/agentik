@@ -13,8 +13,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -35,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           fetch-depth: 0 # full history and tags, so a tag on HEAD can be found
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
@@ -91,6 +90,8 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: daemon-downloads
@@ -113,12 +114,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: daemon-downloads
           path: downloads
       - name: Install native desktop test dependencies
-        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 python3-qrcode python3-pil xvfb xauth desktop-file-utils
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 python3-qrcode python3-pil xvfb xauth desktop-file-utils libsecret-tools gnome-keyring dbus-x11
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      - name: Test Linux Secret Service
+        run: |
+          dbus-run-session -- sh -c '
+            printf "test-only-keyring-password" | gnome-keyring-daemon --unlock --components=secrets
+            AGENTIK_TEST_SYSTEM_KEYCHAIN=1 go -C daemon test -v -timeout 90s ./internal/identity -run TestSystemSecretsRoundTrip
+          '
       - name: Test native Linux window
         run: xvfb-run -a /usr/bin/python3 -m unittest discover -s desktop/linux -p 'test_*.py' -v
       - name: Package Linux desktop applications
@@ -149,6 +162,8 @@ jobs:
       VITE_BASE: ${{ vars.MINIAPP_BASE || format('/{0}/', github.event.repository.name) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
@@ -170,13 +185,43 @@ jobs:
           path: ${{ env.SITE_DIR }}/${{ env.DOWNLOADS_SUBDIR }}
       - name: Add Linux desktop checksums
         run: cd dist/downloads && sha256sum *.deb >> SHA256SUMS
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-site
+          path: ${{ env.SITE_DIR }}
+          if-no-files-found: error
+
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      # No source checkout or dependency scripts run with signing permissions.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-site
+          path: site
+      - id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: site/downloads/*
+          create-storage-record: false
+      - name: Publish verification bundle
+        env:
+          BUNDLE_PATH: ${{ steps.provenance.outputs.bundle-path }}
+        run: cp -- "$BUNDLE_PATH" site/downloads/attestation.jsonl
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
-          path: ${{ env.SITE_DIR }}
+          path: site
 
   deploy:
-    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    needs: attest
     runs-on: ubuntu-latest
     environment:
       name: github-pages

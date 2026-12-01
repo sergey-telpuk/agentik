@@ -60,7 +60,7 @@ class Window(Gtk.ApplicationWindow):
         self.qr.get_accessible().set_name("Pairing QR code")
         top.pack_start(self.qr, False, False, 0)
         actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        actions.pack_start(self.label("Scan this QR with Agentik on your phone.\nCheck the phone details below before approving."), False, False, 0)
+        actions.pack_start(self.label("Choose New QR code to pair a device, then scan it with Agentik.\nCheck the phone details below before approving."), False, False, 0)
         for title, action in [("New QR code", lambda: self.send("pair")), ("Copy invitation", self.copy_invitation), ("Show status", lambda: self.send("status"))]:
             actions.pack_start(self.button(title, action), False, False, 0)
         self.toggle = self.button("Start Agentik", self.toggle_running)
@@ -164,7 +164,7 @@ class Window(Gtk.ApplicationWindow):
         env = os.environ.copy()
         env["PATH"] = str(Path.home() / ".local/bin") + ":/usr/local/bin:" + env.get("PATH", "/usr/bin:/bin")
         try:
-            child = subprocess.Popen([str(self.daemon), "-pair", "-data-dir", str(self.directory)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=Path.home(), env=env, text=True, encoding="utf-8", errors="replace", bufsize=1)
+            child = subprocess.Popen([str(self.daemon), "-data-dir", str(self.directory)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=Path.home(), env=env, text=True, encoding="utf-8", errors="replace", bufsize=1)
         except OSError as error:
             self.state.set_text("Could not start Agentik")
             self.append(str(error) + "\n")
@@ -232,6 +232,9 @@ class Window(Gtk.ApplicationWindow):
         allowed = dialog.run() == Gtk.ResponseType.OK
         dialog.destroy()
         self.send("pair-decision " + json.dumps({"id": info["id"], "allow": allowed}))
+        if allowed:
+            self.invitation = ""
+            self.qr.clear()
         self.send("connections")
         return False
 
@@ -244,8 +247,17 @@ class Window(Gtk.ApplicationWindow):
         self.send("set-name " + json.dumps(self.name.get_text()))
 
     def copy_invitation(self):
-        if self.invitation:
-            Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(self.invitation, -1)
+        if self.invitation and self.confirm("Copy pairing invitation?", "Clipboard managers may retain it. Paste only into Agentik. The clipboard will be cleared after 30 seconds if unchanged."):
+            clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+            copied = self.invitation
+            clipboard.set_text(copied, -1)
+            def clear_if_unchanged():
+                def received(_clipboard, text, _data):
+                    if text == copied:
+                        clipboard.clear()
+                clipboard.request_text(received, None)
+                return False
+            GLib.timeout_add_seconds(30, clear_if_unchanged)
 
     def show_connections(self, phones):
         if not isinstance(phones, list) or not all(isinstance(p, dict) and all(isinstance(p.get(k), str) for k in ("id", "label", "status")) for p in phones):

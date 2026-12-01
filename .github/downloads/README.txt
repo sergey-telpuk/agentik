@@ -5,8 +5,8 @@ Agentik for macOS 13 or later
    or Agentik-macOS-amd64.zip for an Intel Mac.
 2. Open the ZIP. Move Agentik.app to Applications.
 3. Double-click Agentik.app. Its window opens and starts the connection.
-4. Scan the QR code in Agentik on your phone. Check the phone details in
-   the computer window, then type y and press Return to approve, or n to reject.
+4. Choose New QR code and scan it in Agentik on your phone. Check the device
+   details in the computer window, then choose Allow or Reject.
 
 Stop Agentik pauses the connection; Start Agentik starts it again.
 Closing the window or choosing Quit Agentik stops the application and its
@@ -58,3 +58,16 @@ Start/Stop and history maintenance. Closing the window stops the daemon.
 The separately installed agentik-cli command is for terminal use; do not run
 it at the same time as the desktop window. Other distributions currently have
 standalone CLI archives, not native desktop installer packages.
+
+Security and download provenance
+--------------------------------
+Downloads and SHA256SUMS have GitHub artifact attestations in attestation.jsonl.
+Verify with a current GitHub CLI before running a downloaded artifact:
+  gh attestation verify <filename> --bundle attestation.jsonl --repo sergey-telpuk/agentik --signer-workflow sergey-telpuk/agentik/.github/workflows/miniapp-pages.yml
+Full verification instructions and security boundaries:
+  https://github.com/sergey-telpuk/agentik/blob/main/SECURITY.md
+
+Private keys migrate to macOS Keychain or Linux Secret Service. Linux requires
+libsecret-tools and an unlocked Secret Service provider on the user D-Bus session
+(including for standalone CLI archives). Existing device pairings are preserved.
+Connections require a reachable TLS TURN service; direct ICE fallback is disabled.

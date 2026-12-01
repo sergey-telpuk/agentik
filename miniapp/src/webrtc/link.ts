@@ -10,6 +10,7 @@
  * DataChannel.
  */
 
+import { privateCandidate, privateSDP } from "./privacy";
 import type { FrameTransport } from "../relay/frame-transport";
 import { MAX_FRAME_BYTES } from "../relay/frame-transport";
 import { extractFingerprint } from "./fingerprint";
@@ -77,7 +78,7 @@ const MAX_BUFFERED_BYTES = 256 * 1024;
 
 const ICE_FAILED_MESSAGE =
   "ICE failed: no candidate pair could be established between this phone and the computer. " +
-  "If the two networks do not allow a direct path, the computer needs a reachable TURN server.";
+  "A reachable TURN server is required. Direct connections are disabled to protect IP addresses.";
 
 export async function openDataChannelLink(options: OpenLinkOptions): Promise<DataLink> {
   const { signaling, signal } = options;
@@ -132,7 +133,7 @@ export async function openDataChannelLink(options: OpenLinkOptions): Promise<Dat
         new LinkError(
           "timeout",
           `The data channel did not open within ${Math.round(options.connectTimeoutMs / 1000)} s (no candidate pair). ` +
-            "If the two networks do not allow a direct path, the computer needs a reachable TURN server.",
+            "A reachable TURN server is required. Direct connections are disabled to protect IP addresses.",
         ),
       );
     }, options.connectTimeoutMs);
@@ -182,13 +183,13 @@ export async function openDataChannelLink(options: OpenLinkOptions): Promise<Dat
 
       // 2. The connection, the channel, the offer.
       const iceServers: RTCIceServer[] = [...(options.extraIceServers ?? []), ...advertised].map((s) => {
-        const server: RTCIceServer = { urls: [...s.urls] };
+        const server: RTCIceServer = { urls: s.urls.filter((url) => url.startsWith("turns:")) };
         if (s.username !== undefined) server.username = s.username;
         if (s.credential !== undefined) server.credential = s.credential;
         return server;
-      });
+      }).filter((server) => (server.urls as string[]).length > 0);
       try {
-        pc = options.createPeerConnection({ iceServers });
+        pc = options.createPeerConnection({ iceServers, iceTransportPolicy: "relay" });
       } catch (err) {
         fail(new LinkError("unsupported", `The connection could not be created: ${messageOf(err)}`));
         return;
@@ -209,6 +210,9 @@ export async function openDataChannelLink(options: OpenLinkOptions): Promise<Dat
       peer.onicecandidate = (event) => {
         if (event.candidate === null) return;
         const init = event.candidate.toJSON();
+        const candidate = privateCandidate(init.candidate ?? "");
+        if (candidate === null) return;
+        init.candidate = candidate;
         if (offerSent) sendCandidate(init);
         else queuedOutbound.push(init);
       };
@@ -239,7 +243,7 @@ export async function openDataChannelLink(options: OpenLinkOptions): Promise<Dat
         const sdp = peer.localDescription?.sdp ?? offer.sdp ?? "";
         localFingerprint = extractFingerprint(sdp);
         offerSent = true;
-        signaling.send("offer", encodeSdp(sdp));
+        signaling.send("offer", encodeSdp(privateSDP(sdp)));
         for (const c of queuedOutbound.splice(0)) sendCandidate(c);
       } catch (err) {
         fail(new LinkError("signaling", `The offer could not be sent: ${messageOf(err)}`));

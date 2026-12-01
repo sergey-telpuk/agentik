@@ -130,17 +130,17 @@ describe("ComputersScreen empty state", () => {
     expect(steps).toEqual([
       "Download the ZIP for your Mac and open it.",
       "Move Agentik.app to Applications, then double-click it.",
-      "Paste the invitation or scan the QR code here.",
-      "Confirm the pairing with “y” in the Agentik window. Closing the window stops Agentik.",
+      "Choose New QR code on the computer, then paste the invitation or scan it here.",
+      "Approve the device with Allow in the Agentik window. Closing the window stops Agentik.",
     ]);
     expect(block()?.querySelectorAll("ul.bullets li")).toHaveLength(9);
     const text = block()?.textContent ?? "";
     expect(text).toContain("end to end (Noise protocol)");
-    expect(text).toContain("direct WebRTC connection");
-    expect(text).toContain("never carries your messages");
+    expect(text).toContain("WebRTC through TURN over TLS");
+    expect(text).toContain("never receives their plaintext");
     expect(text).toContain("runs no server");
-    expect(text).toContain("unless a TURN server is configured");
-    expect(text).toContain("not signed yet");
+    expect(text).toContain("A reachable TLS TURN service is required");
+    expect(text).toContain("not Developer ID signed or notarized");
     // The limits matter as much as the guarantees.
     expect(text).toContain("network addresses, timing and message sizes");
     expect(text).toContain("send your code and prompts to their own provider");

@@ -39,7 +39,7 @@ Section: devel
 Priority: optional
 Architecture: $arch
 Maintainer: Agentik maintainers <noreply@github.com>
-Depends: python3, python3-gi, gir1.2-gtk-3.0, python3-qrcode, python3-pil
+Depends: libsecret-tools, gnome-keyring | kwallet6 | kwalletmanager, python3, python3-gi, gir1.2-gtk-3.0, python3-qrcode, python3-pil
 Description: Agentik desktop host
  Native GTK window with pairing, device management and local agent access.
 CONTROL

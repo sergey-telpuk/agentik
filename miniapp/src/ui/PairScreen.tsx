@@ -111,7 +111,7 @@ export function PairScreen({ services, api, persistence, onPinned, onCancel }: P
         <Section title="Invitation looks valid">
           <Notice tone="warn">
             <p>
-              This is <strong>not trusted yet</strong>. Access exists only after your computer confirms this phone.
+              This is <strong>not trusted yet</strong>. Continue only with an invitation from your own computer. Pairing shares your signed Telegram identity with that computer. Access exists only after you confirm this device there.
             </p>
           </Notice>
           <dl className="facts">

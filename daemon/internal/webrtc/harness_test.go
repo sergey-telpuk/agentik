@@ -202,12 +202,14 @@ func newDaemonSide(t *testing.T, relay *testRelay, ice ICEConfig, connectTimeout
 
 	d := &daemonSide{id: id, relay: relay, events: &eventLog{}, secErrs: make(chan error, 16), pairSvc: pairSvc, ctx: ctx, cancel: cancel}
 	acc, err := NewAcceptor(Config{
-		DeviceID:       id.DeviceID(),
-		Signaler:       relay,
-		ICE:            ice,
-		ConnectTimeout: connectTimeout,
-		API:            newTestAPI(),
-		OnEvent:        func(connID, ev string) { d.events.add(connID + ": " + ev) },
+		DeviceID:               id.DeviceID(),
+		Signaler:               relay,
+		ICE:                    ice,
+		ConnectTimeout:         connectTimeout,
+		API:                    newTestAPI(),
+		AllowDirectConnections: true,
+		AllowInsecureTURN:      true,
+		OnEvent:                func(connID, ev string) { d.events.add(connID + ": " + ev) },
 	})
 	if err != nil {
 		t.Fatal(err)

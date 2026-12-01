@@ -22,9 +22,9 @@ function codeOnly(text: string): string {
 }
 
 describe("application source", () => {
-  it("never references web storage", () => {
+  it("never uses web storage except deleting the legacy SDK cache", () => {
     const offenders = sourceFiles(join(__dirname, ".."))
-      .filter((file) => /\b(localStorage|sessionStorage|indexedDB)\b/.test(codeOnly(readFileSync(file, "utf8"))))
+      .filter((file) => /\b(localStorage|sessionStorage|indexedDB)\b/.test(codeOnly(readFileSync(file, "utf8")).replace('sessionStorage.removeItem("tapps/launchParams");', "")))
       .map((file) => file.replace(/^.*\/src\//, "src/"));
     expect(offenders).toEqual([]);
   });

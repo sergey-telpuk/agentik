@@ -41,7 +41,7 @@ func TestUnpairedPhoneConnectsThroughTURN(t *testing.T) {
 	d := newDaemonSide(t, relay, ICEConfig{}, 10*time.Second)
 	provider := &RelayTURN{}
 	d.acc.cfg.TURNProvider = provider
-	d.acc.cfg.ICETransportPolicy = pion.ICETransportPolicyRelay
+	d.acc.cfg.AllowDirectConnections = false
 	provider.Store(ice.Servers("agentik"), time.Hour)
 	phone := startPhone(t, d, pion.ICETransportPolicyRelay)
 	if err := phone.waitOpen(10 * time.Second); err != nil {
@@ -68,6 +68,17 @@ func TestUnpairedPhoneConnectsThroughTURN(t *testing.T) {
 	}
 	if response := rpc(t, phone, session, "device.info"); !response.OK {
 		t.Fatalf("RPC through TURN failed: %+v", response.Error)
+	}
+	for _, record := range relay.records() {
+		if !record.toDaemon && record.kind == KindICE {
+			candidate, err := decodeICE(record.data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if candidate.Candidate != privateCandidate(candidate.Candidate) || candidate.Candidate == "" {
+				t.Fatal("daemon published a direct or unredacted ICE candidate")
+			}
+		}
 	}
 	assertSignalingOnly(t, relay, "device.info", "pairing_state")
 }
@@ -197,7 +208,7 @@ func TestHostedRelayTURNAllocation(t *testing.T) {
 		}
 		provider.Store(ice, time.Hour)
 		d.acc.cfg.TURNProvider = provider
-		d.acc.cfg.ICETransportPolicy = pion.ICETransportPolicyRelay
+		d.acc.cfg.AllowDirectConnections = false
 		d.acc.api = pion.NewAPI()
 		phone := startPhoneUsingAPI(t, d, pion.NewAPI(), pion.ICETransportPolicyRelay)
 		if err := phone.waitOpen(15 * time.Second); err != nil {

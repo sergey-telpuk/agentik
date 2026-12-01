@@ -24,7 +24,7 @@ import { webrtcPrologue } from "../../webrtc/prologue";
 import { SignalInbox, type Signaling } from "../../webrtc/signaling";
 import type { WebRtcSupport } from "../../webrtc/support";
 import type { PinnedDevice } from "../../storage/pinnedDevices";
-import { readRawInitData, sendInitDataVerification } from "../../telegram/initData";
+import { readRawInitData } from "../../telegram/initData";
 import type { TelegramRuntime } from "../../telegram/runtime";
 import type { ConnectFailure, ConnectionState } from "../types";
 
@@ -310,7 +310,7 @@ export class ConnectAttempt {
     // The raw initData goes to the computer only inside the Noise session;
     // the computer verifies it. Nothing here trusts its contents.
     const initData = readRawInitData(this.#deps.runtime);
-    if (initData.ok) sendInitDataVerification(session, initData.rawInitData);
+    // Telegram identity is submitted only during explicit pairing, never on reconnect.
 
     let info: DeviceInfoResult;
     try {

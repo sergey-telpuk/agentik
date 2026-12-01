@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/sergey-telpuk/agentik/daemon/internal/identity"
 	"github.com/sergey-telpuk/agentik/daemon/internal/pairing"
 	"github.com/sergey-telpuk/agentik/daemon/internal/protocol"
 	"github.com/sergey-telpuk/agentik/daemon/internal/storage"
@@ -270,7 +271,7 @@ func TestRunDaemonLifecycleWithFakeRelay(t *testing.T) {
 const pairedLinePrefix = "Agentik daemon is running. Paired phones:"
 
 func TestRunFirstStartPrintsBannerAndQR(t *testing.T) {
-	out, errOut := runDaemon(t, filepath.Join(t.TempDir(), "data"), "quit\n")
+	out, errOut := runDaemon(t, filepath.Join(t.TempDir(), "data"), "quit\n", "--pair")
 	if !strings.HasPrefix(out, wrapWords(welcomeParagraphs[0], terminalWidth)) {
 		t.Fatalf("stdout should open with the welcome banner:\n%s", out)
 	}
@@ -364,5 +365,17 @@ func TestWrapWords(t *testing.T) {
 		if got := wrapWords(c.in, c.width); got != c.want {
 			t.Errorf("wrapWords(%q, %d) = %q, want %q", c.in, c.width, got, c.want)
 		}
+	}
+}
+
+// CLI unit tests use isolated files, never the developer's operating-system keychain.
+func init() {
+	newIdentityStore = func(dir string) (identityStore, error) { return identity.NewStore(dir) }
+}
+
+func TestDefaultStartupDoesNotExposeInvitation(t *testing.T) {
+	out, _ := runDaemon(t, filepath.Join(t.TempDir(), "data"), "quit\n")
+	if strings.Contains(out, pairing.InvitationPrefix) {
+		t.Fatal("default startup exposed an invitation")
 	}
 }

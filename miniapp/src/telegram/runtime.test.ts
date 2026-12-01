@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noTelegramRuntime, themeToCssVars } from "./runtime";
+import { createTelegramRuntime, noTelegramRuntime, themeToCssVars } from "./runtime";
 
 describe("themeToCssVars", () => {
   it("maps snake_case and camelCase keys to Telegram CSS variables", () => {
@@ -23,4 +23,19 @@ describe("themeToCssVars", () => {
     noTelegramRuntime.ready();
     expect(applied).toEqual([]);
   });
+});
+
+
+it("keeps Telegram identity in memory and removes the old SDK cache", () => {
+  const original = window.location.href;
+  sessionStorage.setItem("tapps/launchParams", "old signed identity");
+  window.history.replaceState(null, "", "#tgWebAppVersion=9.0&tgWebAppPlatform=android&tgWebAppData=auth_date%3D123");
+  try {
+    const runtime = createTelegramRuntime();
+    expect(runtime.isMiniApp).toBe(true);
+    expect(runtime.rawInitData()).toBe("auth_date=123");
+    expect(sessionStorage.getItem("tapps/launchParams")).toBeNull();
+    expect(runtime.rawInitData()).toBe("auth_date=123");
+    expect(sessionStorage.getItem("tapps/launchParams")).toBeNull();
+  } finally { window.history.replaceState(null, "", original); }
 });

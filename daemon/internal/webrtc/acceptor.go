@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pion/logging"
+	"io"
 	"sort"
 	"sync"
 	"time"
@@ -60,8 +62,11 @@ type Config struct {
 	// from a shared secret. Nil keeps the coturn derivation in ICE. When it
 	// fails, the configured STUN servers are sent on their own.
 	TURNProvider TURNProvider
-	// ICETransportPolicy can require TURN; the default allows direct paths too.
-	ICETransportPolicy pion.ICETransportPolicy
+	// AllowDirectConnections opts out of IP privacy. Production leaves this false.
+	// Tests may enable direct loopback connections without a TURN server.
+	AllowDirectConnections bool
+	// AllowInsecureTURN is for isolated test servers. Production requires TLS.
+	AllowInsecureTURN bool
 	// ConnectTimeout is how long a phone has to open its DataChannel; zero
 	// means DefaultConnectTimeout.
 	ConnectTimeout time.Duration
@@ -133,9 +138,20 @@ func NewAcceptor(cfg Config) (*Acceptor, error) {
 	}
 	api := cfg.API
 	if api == nil {
-		api = pion.NewAPI()
+		settings := pion.SettingEngine{}
+		// Pion errors may embed peer IPs. Expose only categorical events below.
+		settings.LoggerFactory = &logging.DefaultLoggerFactory{Writer: io.Discard, DefaultLogLevel: logging.LogLevelDisabled}
+		api = pion.NewAPI(pion.WithSettingEngine(settings))
 	}
 	return &Acceptor{cfg: cfg, api: api, peers: make(map[string]*peer)}, nil
+}
+
+// transportPolicy fails closed: unavailable TURN never falls back to direct ICE.
+func (a *Acceptor) transportPolicy() pion.ICETransportPolicy {
+	if a.cfg.AllowDirectConnections {
+		return pion.ICETransportPolicyAll
+	}
+	return pion.ICETransportPolicyRelay
 }
 
 // PeerStat describes one connected phone for the status display.
@@ -286,8 +302,8 @@ func (a *Acceptor) iceServers(ctx context.Context, p *peer) []ICEServer {
 	}
 	fetched, err := a.cfg.TURNProvider.Servers(ctx)
 	if err != nil {
-		// A TURN outage must not take the direct path down with it.
-		a.event(p.id, "TURN provider unavailable, sending STUN only: %v", err)
+		// Production remains relay-only even when TURN is unavailable.
+		a.event(p.id, "TURN provider unavailable")
 		return (ICEConfig{STUNURLs: a.cfg.ICE.STUNURLs}).Servers("")
 	}
 	return fetched
@@ -299,6 +315,9 @@ func (a *Acceptor) sendICEServers(ctx context.Context, p *peer) {
 		// Over the ration: hand out STUN only, no credentials.
 		servers = (ICEConfig{STUNURLs: a.cfg.ICE.STUNURLs}).Servers("")
 		a.event(p.id, "TURN credential issue rate exceeded; sending STUN only")
+	}
+	if !a.cfg.AllowInsecureTURN {
+		servers = tlsTURNOnly(servers)
 	}
 	if servers == nil {
 		servers = []ICEServer{}
@@ -342,7 +361,7 @@ func (a *Acceptor) HandleSignal(ctx context.Context, connectionID, kind string, 
 	switch kind {
 	case KindOffer:
 		if err := a.handleOffer(ctx, p, data); err != nil {
-			a.closePeer(p, "offer rejected: "+err.Error())
+			a.closePeer(p, "offer rejected")
 		}
 	case KindICE:
 		a.handleICE(p, data)
@@ -372,12 +391,15 @@ func (a *Acceptor) handleOffer(ctx context.Context, p *peer, data []byte) error 
 	p.mu.Lock()
 	servers := p.iceServers
 	p.mu.Unlock()
+	if !a.cfg.AllowInsecureTURN {
+		servers = tlsTURNOnly(servers)
+	}
 	if servers == nil {
 		servers = a.cfg.ICE.Servers("agentik-device")
 	}
 	pc, err := a.api.NewPeerConnection(pion.Configuration{
 		ICEServers:         toPionServers(servers),
-		ICETransportPolicy: a.cfg.ICETransportPolicy,
+		ICETransportPolicy: a.transportPolicy(),
 	})
 	if err != nil {
 		return fmt.Errorf("create peer connection: %w", err)
@@ -437,7 +459,11 @@ func (a *Acceptor) handleOffer(ctx context.Context, p *peer, data []byte) error 
 	}
 	sessions.HandlePeerState(p.ctx, p.id, true)
 
-	payload, err := encodeSignal(SDPMessage{V: SignalVersion, SDP: local.SDP})
+	outboundSDP := local.SDP
+	if !a.cfg.AllowDirectConnections {
+		outboundSDP = privateSDP(outboundSDP)
+	}
+	payload, err := encodeSignal(SDPMessage{V: SignalVersion, SDP: outboundSDP})
 	if err != nil {
 		return err
 	}
@@ -461,6 +487,12 @@ func (a *Acceptor) onLocalCandidate(ctx context.Context, p *peer, c *pion.ICECan
 		return
 	}
 	init := c.ToJSON()
+	if !a.cfg.AllowDirectConnections {
+		init.Candidate = privateCandidate(init.Candidate)
+		if init.Candidate == "" {
+			return
+		}
+	}
 	payload, err := encodeSignal(ICEMessage{
 		V:                SignalVersion,
 		Candidate:        init.Candidate,
@@ -509,7 +541,7 @@ func (a *Acceptor) handleICE(p *peer, data []byte) {
 		SDPMLineIndex:    m.SDPMLineIndex,
 		UsernameFragment: m.UsernameFragment,
 	}); err != nil {
-		a.event(p.id, "cannot add ICE candidate: %v", err)
+		a.event(p.id, "cannot add ICE candidate")
 	}
 }
 

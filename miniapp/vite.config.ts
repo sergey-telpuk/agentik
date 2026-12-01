@@ -16,7 +16,16 @@ export function normalizeBase(raw: string | undefined): string {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: "production-security-headers",
+    apply: "build",
+    transformIndexHtml() {
+      return [{ tag: "meta", attrs: {
+        "http-equiv": "Content-Security-Policy",
+        content: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' wss:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'",
+      }, injectTo: "head-prepend" }, { tag: "meta", attrs: { name: "referrer", content: "no-referrer" }, injectTo: "head-prepend" }];
+    },
+  }],
   base: normalizeBase(process.env.VITE_BASE),
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),

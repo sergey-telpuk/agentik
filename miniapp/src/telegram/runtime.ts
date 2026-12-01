@@ -6,13 +6,12 @@
  * tests depend on `TelegramRuntime` and never need a Telegram environment.
  */
 
+import { clearLegacyTelegramCache } from "../storage/clearLegacyTelegramCache";
+
 import {
-  isTMA,
   on,
   postEvent,
   request,
-  retrieveLaunchParams,
-  retrieveRawInitData,
   supports,
 } from "@telegram-apps/sdk";
 
@@ -69,25 +68,27 @@ export function themeToCssVars(params: Readonly<Record<string, unknown>> | undef
 
 /** Detects the environment and returns the matching runtime. */
 export function createTelegramRuntime(): TelegramRuntime {
-  if (!isTMA()) return noTelegramRuntime;
-
-  let platformVersion: string | null = null;
+  // Do not call SDK launch-parameter helpers: they persist signed initData in
+  // sessionStorage. Capture launch values once, in memory, without that cache.
+  clearLegacyTelegramCache();
+  const params = new URLSearchParams(window.location.href.replace(/^[^?#]*[?#]/, "").replace(/[?#]/g, "&"));
+  const platformVersion = params.get("tgWebAppVersion");
+  if (platformVersion === null || !params.has("tgWebAppPlatform")) return noTelegramRuntime;
+  const initData = params.get("tgWebAppData");
   let theme: Record<string, string> = {};
   try {
-    const params = retrieveLaunchParams();
-    platformVersion = params.tgWebAppVersion;
-    theme = themeToCssVars(params.tgWebAppThemeParams);
-  } catch {
-    // Launch parameters missing or malformed: treat every versioned feature
-    // as unsupported rather than guessing a version.
-  }
+    const parsed: unknown = JSON.parse(params.get("tgWebAppThemeParams") ?? "{}");
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      theme = themeToCssVars(parsed as Record<string, unknown>);
+    }
+  } catch { /* malformed theme is ignored */ }
   const version = platformVersion;
   const canBack = version !== null && supports("web_app_setup_back_button", version);
 
   return {
     isMiniApp: true,
     platformVersion: version,
-    rawInitData: () => retrieveRawInitData() ?? null,
+    rawInitData: () => initData,
     supportsMethod: (method) => version !== null && supports(method, version),
     scanQr: async (prompt) => {
       const done = request("web_app_open_scan_qr_popup", ["qr_text_received", "scan_qr_popup_closed"], {

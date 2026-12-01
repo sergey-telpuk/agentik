@@ -120,6 +120,13 @@ func (l *lateSignaler) SendSignal(ctx context.Context, connectionID, kind string
 	return fn(ctx, connectionID, kind, data)
 }
 
+type identityStore interface {
+	Dir() string
+	LoadOrCreate() (*identity.Identity, bool, error)
+}
+
+var newIdentityStore = func(dir string) (identityStore, error) { return identity.NewSecureStore(dir) }
+
 func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) error {
 	fs := flag.NewFlagSet("agentik", flag.ContinueOnError)
 	fs.SetOutput(errOut)
@@ -130,10 +137,9 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	relayURL := fs.String("relay", envOr(envRelayURL, defaultRelayURL),
 		"signaling relay WSS base URL; the relay carries WebRTC signaling only, never application data (env "+envRelayURL+")")
 	relayID := fs.String("relay-id", defaultRelayID, "expected relay identifier")
-	pairOnStart := fs.Bool("pair", false, "always print a pairing invitation and QR code on startup "+
-		"(by default one is printed only while no phone is paired)")
+	pairOnStart := fs.Bool("pair", false, "explicitly print a pairing invitation and QR code on startup")
 	pairTTL := fs.Duration("pair-ttl", defaultPairTTL, "lifetime of newly issued pairing invitations")
-	telegramBotID := fs.Int64("telegram-bot-id", 0, "expected Telegram bot id for initData verification (0 disables)")
+	telegramBotID := fs.Int64("telegram-bot-id", 9237786164, "expected Telegram bot id for initData verification (0 disables)")
 	codexBin := fs.String("codex-bin", "codex", "path or command name for codex CLI")
 	agentSearchPath := fs.String("agent-search-path", "", "PATH-style list of directories to search for agent CLIs, "+
 		"instead of PATH and the usual install locations")
@@ -151,7 +157,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return err
 	}
 
-	store, err := identity.NewStore(*dataDir)
+	store, err := newIdentityStore(*dataDir)
 	if err != nil {
 		return err
 	}
@@ -419,7 +425,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	outMu.Lock()
 	printStartup(out, paired)
 	outMu.Unlock()
-	if paired == 0 || *pairOnStart {
+	if *pairOnStart {
 		inv, err := printInvitation(runCtx, pairSvc, normalizedRelay, *pairTTL, &outMu, out)
 		if err != nil {
 			return err
@@ -706,7 +712,7 @@ var welcomeParagraphs = []string{
 	"Agentik runs your AI coding agents on this computer and lets you control them from your phone.",
 	"This program (the daemon) runs on this computer, starts agents such as Codex in your project folders, " +
 		"and keeps the connection to your phone encrypted. It makes no incoming connections.",
-	"Scan the code below with the Agentik app in Telegram to pair this computer. " +
+	"Choose New QR code in the desktop app, or type pair here, to create an invitation. " +
 		"You confirm the pairing here with y.",
 }
 

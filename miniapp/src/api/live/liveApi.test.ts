@@ -149,7 +149,7 @@ afterEach(() => {
 });
 
 describe("live AgentikApi: secure connection and pairing", () => {
-  it("completes Noise XX over the relay, sends initData and device.info encrypted, and becomes ready", async () => {
+  it("completes Noise XX over the relay, sends device.info encrypted without resending Telegram identity, and becomes ready", async () => {
     const f = await fixture();
     const pinned = await f.store.pin(pinnedDeviceFromInvitation(f.invitation, NOW_S));
     if (!pinned.ok) throw new Error(pinned.message);
@@ -162,9 +162,9 @@ describe("live AgentikApi: secure connection and pairing", () => {
 
     expect(phases(states)).toEqual(["connecting", "handshaking", "synchronizing", "ready"]);
     const methods = daemon.requests.map((r) => r.method);
-    expect(methods).toContain("auth.telegram");
+    expect(methods).not.toContain("auth.telegram");
     expect(methods).toContain("device.info");
-    expect(daemon.requests.find((r) => r.method === "auth.telegram")?.params).toEqual({ init_data: INIT_DATA });
+    expect(daemon.requests.find((r) => r.method === "auth.telegram")).toBeUndefined();
     // Nothing on the relay is readable: every frame is Noise ciphertext.
     const onWire = daemon.relay.frames.map((frame) => new TextDecoder().decode(frame)).join("\n");
     expect(onWire).not.toContain("auth_date");
