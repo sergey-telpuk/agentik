@@ -114,7 +114,7 @@ export function TerminalScreen({ runtime, api, active = true, embedded = false, 
     const onResize = (): void => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        if (view === null || sessionId === null || endedRef.current) return;
+        if (view === null || sessionId === null || endedRef.current || host.getClientRects().length === 0) return;
         const next = view.fit();
         if (size !== null && next.cols === size.cols && next.rows === size.rows) return;
         size = next;

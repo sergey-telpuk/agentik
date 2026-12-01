@@ -5,6 +5,7 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -281,4 +282,106 @@ func TestContinuationWhileTurnActiveIsBusy(t *testing.T) {
 	}
 	close(gate)
 	waitTaskCompleted(t, pc, one.Task.TaskID)
+}
+
+func TestQueuedMessagesRunInOrderOnSameThread(t *testing.T) {
+	adapter, _ := continuationAdapter()
+	release := make(chan struct{})
+	calls := make(chan codex.StartTurnRequest, 4)
+	adapter.handler = func(ctx context.Context, req codex.StartTurnRequest, cb codex.TurnCallbacks, turn *fakeTurn) {
+		calls <- req
+		if req.Prompt == "first" {
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+		}
+		turn.done <- codex.TurnResult{Status: codex.OutcomeSucceeded, ThreadID: "thr_test_1"}
+	}
+	h := newHarness(t, adapter)
+	key, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	pc := pairPhone(t, h, key)
+	first, _ := h.call(pc, "q-first", "task.start", map[string]any{"project_id": "proj-a", "prompt": "first", "agent": "codex"})
+	if !first.OK {
+		t.Fatal(first.Error)
+	}
+	one := decodeInto[runtime.TaskResult](t, first.Result)
+	<-calls
+	params := map[string]any{"project_id": "proj-a", "session_id": one.Task.SessionID, "prompt": "second", "agent": "codex", "queue": true}
+	second, _ := h.call(pc, "q-second", "task.start", params)
+	if !second.OK {
+		t.Fatal(second.Error)
+	}
+	two := decodeInto[runtime.TaskResult](t, second.Result)
+	repeated, _ := h.call(pc, "q-second", "task.start", params)
+	if !repeated.OK || decodeInto[runtime.TaskResult](t, repeated.Result).Task.TaskID != two.Task.TaskID {
+		t.Fatal("queue retry duplicated message")
+	}
+	params["prompt"] = "third"
+	third, _ := h.call(pc, "q-third", "task.start", params)
+	if !third.OK {
+		t.Fatal(third.Error)
+	}
+	select {
+	case <-calls:
+		t.Fatal("queued turn launched concurrently")
+	default:
+	}
+	close(release)
+	for _, expected := range []string{"second", "third"} {
+		select {
+		case call := <-calls:
+			if call.Prompt != expected || call.ThreadID != "thr_test_1" {
+				t.Fatalf("unexpected call %+v", call)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("queue did not advance")
+		}
+	}
+}
+
+func TestQueuedMessageDoesNotLaunchAfterCancellationOrFailure(t *testing.T) {
+	for _, cancelQueued := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cancel-queued-%v", cancelQueued), func(t *testing.T) {
+			adapter, _ := continuationAdapter()
+			release := make(chan struct{})
+			adapter.handler = func(ctx context.Context, req codex.StartTurnRequest, cb codex.TurnCallbacks, turn *fakeTurn) {
+				select {
+				case <-release:
+				case <-ctx.Done():
+				}
+				turn.done <- codex.TurnResult{Status: codex.OutcomeFailed, Error: "test failure"}
+			}
+			h := newHarness(t, adapter)
+			key, _ := ecdh.X25519().GenerateKey(rand.Reader)
+			pc := pairPhone(t, h, key)
+			first, _ := h.call(pc, "first", "task.start", map[string]any{"project_id": "proj-a", "prompt": "first", "agent": "codex"})
+			if !first.OK {
+				t.Fatal(first.Error)
+			}
+			one := decodeInto[runtime.TaskResult](t, first.Result)
+			queued, _ := h.call(pc, "queued", "task.start", map[string]any{"project_id": "proj-a", "session_id": one.Task.SessionID, "prompt": "queued", "agent": "codex", "queue": true})
+			if !queued.OK {
+				t.Fatal(queued.Error)
+			}
+			two := decodeInto[runtime.TaskResult](t, queued.Result)
+			if cancelQueued {
+				cancelled, _ := h.call(pc, "cancel", "task.cancel", map[string]any{"task_id": two.Task.TaskID})
+				if !cancelled.OK {
+					t.Fatal(cancelled.Error)
+				}
+				waitTaskCompleted(t, pc, two.Task.TaskID)
+				close(release)
+			} else {
+				close(release)
+				pc.waitEvent(t, 3*time.Second, func(e runtime.OutboundEvent) bool {
+					ev, ok := e.Data.(map[string]any)
+					return ok && ev["task_id"] == two.Task.TaskID && ev["kind"] == "error"
+				})
+			}
+			if adapter.launchCount.Load() != 1 {
+				t.Fatalf("queued message launched: %d", adapter.launchCount.Load())
+			}
+		})
+	}
 }

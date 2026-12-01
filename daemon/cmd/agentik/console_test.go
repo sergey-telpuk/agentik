@@ -111,3 +111,21 @@ func TestConnectionRowsMatchAuthenticatedPhone(t *testing.T) {
 		t.Fatalf("%+v", rows)
 	}
 }
+
+func TestPairingDecisionIsBoundToDisplayedPhone(t *testing.T) {
+	pending := &pairing.PendingConfirmation{ID: "current"}
+	for _, raw := range []string{`{"id":"old","allow":true}`, `{"allow":true}`, `bad`} {
+		if _, err := pairingDecision(raw, pending); err == nil {
+			t.Fatalf("accepted %s", raw)
+		}
+	}
+	if _, err := pairingDecision(`{"id":"current","allow":true}`, nil); err == nil {
+		t.Fatal("accepted with no pending phone")
+	}
+	if value, err := pairingDecision(`{"id":"current","allow":true}`, pending); err != nil || value != "y" {
+		t.Fatalf("%q %v", value, err)
+	}
+	if value, err := pairingDecision(`{"id":"current","allow":false}`, pending); err != nil || value != "n" {
+		t.Fatalf("%q %v", value, err)
+	}
+}

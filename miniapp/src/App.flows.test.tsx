@@ -255,7 +255,7 @@ describe("App flows on mock data", () => {
   it("runs a new task, streams events and shows the result", async () => {
     await openChats("happy");
     await click("New chat", 3000);
-    expect(find("Send").disabled).toBe(true);
+    expect((container.querySelector(".composer-send") ?? find("Send")) as HTMLButtonElement).toHaveProperty("disabled", true);
     await typePrompt("Make the relay tests pass");
     await click("Send", 0);
     expect(heading()).toBe("Chat");
@@ -263,7 +263,7 @@ describe("App flows on mock data", () => {
     expect(container.textContent).toContain("Continues on your computer.");
     expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Working…");
     expect(find("Stop response").disabled).toBe(false);
-    expect(find("Send").disabled).toBe(true);
+    expect((container.querySelector(".composer-send") ?? find("Send")) as HTMLButtonElement).toHaveProperty("disabled", true);
     await advance(20_000);
     // The chip is only for a turn that runs or ended otherwise; a reply that succeeded has none.
     expect(container.querySelector(".bubble-agent .chip")).toBeNull();
@@ -290,7 +290,7 @@ describe("App flows on mock data", () => {
     expect(container.querySelectorAll(".bubble-agent")).toHaveLength(3);
     expect(container.textContent).toContain("Added a regression test for /healthz");
     expect(container.textContent).toContain("relay/src/index.test.ts");
-    expect(find("Send").disabled).toBe(true);
+    expect((container.querySelector(".composer-send") ?? find("Send")) as HTMLButtonElement).toHaveProperty("disabled", true);
 
     await typePrompt("Thanks. Anything left to do?");
     expect(find("Send").disabled).toBe(false);
@@ -301,7 +301,7 @@ describe("App flows on mock data", () => {
     // The composer is cleared, the message is in the conversation, and Send waits for the reply.
     expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("");
     expect(container.querySelectorAll(".bubble-user")).toHaveLength(4);
-    expect(find("Send").disabled).toBe(true);
+    expect((container.querySelector(".composer-send") ?? find("Send")) as HTMLButtonElement).toHaveProperty("disabled", true);
     await advance(10_000);
     expect(container.querySelectorAll(".bubble-agent")).toHaveLength(4);
     expect(container.textContent).toContain("I only touched relay/src/index.ts");
@@ -404,7 +404,7 @@ describe("App flows on mock data", () => {
     await click("New chat", 3000);
     await typePrompt("Anything");
     expect(container.textContent).toContain("Not installed on Work MacBook");
-    expect(find("Send").disabled).toBe(true);
+    expect((container.querySelector(".composer-send") ?? find("Send")) as HTMLButtonElement).toHaveProperty("disabled", true);
   });
 
   it("opens Settings from a computer screen and returns home after clearing local data", async () => {

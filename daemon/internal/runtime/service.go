@@ -1188,6 +1188,7 @@ func (s *Service) sessionTurns(ctx context.Context, sessionID string) ([]TaskVie
 
 func (s *Service) handleTaskStart(ctx context.Context, sess *secure.ManagedSession, client *pairing.TrustedClient, req InboundRequest) {
 	var params struct {
+		Queue     bool    `json:"queue"`
 		ProjectID string  `json:"project_id"`
 		SessionID *string `json:"session_id"`
 		Agent     string  `json:"agent"`
@@ -1261,7 +1262,11 @@ func (s *Service) handleTaskStart(ctx context.Context, sess *secure.ManagedSessi
 		reqSessionID = strings.TrimSpace(*params.SessionID)
 	}
 
-	enc := protocol.NewEncoder("agentik-task-start-v1").
+	domain := "agentik-task-start-v1"
+	if params.Queue {
+		domain = "agentik-task-start-queue-v1"
+	}
+	enc := protocol.NewEncoder(domain).
 		AddString(proj.ID).
 		AddString(reqSessionID).
 		AddString(agentName).
@@ -1358,8 +1363,22 @@ func (s *Service) handleTaskStart(ctx context.Context, sess *secure.ManagedSessi
 		s.sendError(ctx, sess, req.RequestID, "internal", "failed to check project concurrency")
 		return
 	}
-	if activeCount > 0 {
-		s.sendError(ctx, sess, req.RequestID, "project_busy", "another task is already active in this project")
+	predecessor := ""
+	if activeCount > 0 && params.Queue && reqSessionID != "" && activeCount < 11 {
+		var otherSessions int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks t JOIN agent_sessions a ON t.session_id=a.id WHERE a.project_id=? AND t.session_id<>? AND t.state IN ('accepted','starting','running','awaiting_approval','cancel_requested')`, proj.ID, reqSessionID).Scan(&otherSessions); err != nil {
+			s.sendError(ctx, sess, req.RequestID, "internal", "failed to check chat queue")
+			return
+		}
+		if otherSessions == 0 {
+			if err := tx.QueryRowContext(ctx, `SELECT id FROM tasks WHERE session_id=? AND state IN ('accepted','starting','running','awaiting_approval','cancel_requested') ORDER BY rowid DESC LIMIT 1`, reqSessionID).Scan(&predecessor); err != nil {
+				s.sendError(ctx, sess, req.RequestID, "internal", "failed to find previous response")
+				return
+			}
+		}
+	}
+	if activeCount > 0 && predecessor == "" {
+		s.sendError(ctx, sess, req.RequestID, "project_busy", "another chat is working in this folder, or this chat already has 10 waiting messages")
 		return
 	}
 
@@ -1454,7 +1473,7 @@ func (s *Service) handleTaskStart(ctx context.Context, sess *secure.ManagedSessi
 	s.emitLiveEvent("session.event", initEvent)
 
 	s.wg.Add(1)
-	go s.executeTask(taskID, sessionID, proj, adapter, agentThreadID, params.Prompt, requestedModel)
+	go s.executeTask(taskID, sessionID, proj, adapter, agentThreadID, params.Prompt, requestedModel, predecessor)
 }
 
 // alreadyAccepted reports whether a task.start with this client, request id
@@ -1477,8 +1496,44 @@ func (s *Service) executeTask(
 	agentThreadID string,
 	prompt string,
 	model string,
+	predecessor string,
 ) {
 	defer s.wg.Done()
+	if predecessor != "" {
+		ticker := time.NewTicker(100 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			if s.baseCtx.Err() != nil {
+				return
+			}
+			if s.isCancelRequested(taskID) {
+				s.finishTask(taskID, sessionID, TaskCancelled, "", "", "cancelled while queued")
+				return
+			}
+			var state string
+			if err := s.db.SQL().QueryRowContext(s.baseCtx, "SELECT state FROM tasks WHERE id = ?", predecessor).Scan(&state); err != nil {
+				s.finishTask(taskID, sessionID, TaskFailed, "", "", "could not read previous response")
+				return
+			}
+			if state == "succeeded" {
+				break
+			}
+			if state == "failed" || state == "cancelled" || state == "recovery_required" {
+				s.finishTask(taskID, sessionID, TaskFailed, "", "", "queued message was not run because the previous response did not succeed")
+				return
+			}
+			select {
+			case <-s.baseCtx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+		// The predecessor may have created the agent thread after this message was queued.
+		if err := s.db.SQL().QueryRowContext(s.baseCtx, "SELECT COALESCE(agent_thread_id, '') FROM agent_sessions WHERE id = ? AND closed_at IS NULL", sessionID).Scan(&agentThreadID); err != nil {
+			s.finishTask(taskID, sessionID, TaskFailed, "", "", "could not resume the chat")
+			return
+		}
+	}
 
 	if s.isCancelRequested(taskID) {
 		s.finishTask(taskID, sessionID, TaskCancelled, "", "", "cancelled before launch")

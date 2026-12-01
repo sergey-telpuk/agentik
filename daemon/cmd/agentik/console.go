@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"time"
@@ -93,6 +94,11 @@ func printStatus(out io.Writer, src statusSource, now time.Time) {
 
 // Connection rows expose display information only, never key material.
 type connectionRow struct {
+	Fingerprint    string `json:"fingerprint,omitempty"`
+	TelegramUserID int64  `json:"telegram_user_id,omitempty"`
+	PairedAt       string `json:"paired_at,omitempty"`
+	ConnectedAt    string `json:"connected_at"`
+
 	ClientID int64  `json:"client_id,omitempty"`
 	ID       string `json:"id"`
 	Label    string `json:"label"`
@@ -102,7 +108,7 @@ type connectionRow struct {
 func connectionRows(peers []webrtc.PeerStat, clients []pairing.TrustedClient, keyFor func(string) []byte) []connectionRow {
 	rows := make([]connectionRow, 0, len(peers))
 	for _, peer := range peers {
-		row := connectionRow{ID: peer.ConnectionID, Label: "Phone", Status: "Connecting"}
+		row := connectionRow{ID: peer.ConnectionID, Label: "Phone", Status: "Connecting", ConnectedAt: peer.Since.Format(time.RFC3339)}
 		if peer.Open {
 			row.Status = "Connected"
 		}
@@ -110,6 +116,9 @@ func connectionRows(peers []webrtc.PeerStat, clients []pairing.TrustedClient, ke
 		for _, client := range clients {
 			if len(key) > 0 && bytes.Equal(key, client.NoisePublicKey) {
 				row.ClientID = client.ID
+				row.Fingerprint = client.Fingerprint
+				row.TelegramUserID = client.TelegramUserID
+				row.PairedAt = client.PairedAt.Format(time.RFC3339)
 				row.Label = client.Label
 				if row.Label == "" {
 					row.Label = fmt.Sprintf("Phone #%d", client.ID)
@@ -120,4 +129,19 @@ func connectionRows(peers []webrtc.PeerStat, clients []pairing.TrustedClient, ke
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+// A desktop decision is bound to the displayed request, never to the next phone.
+func pairingDecision(raw string, pending *pairing.PendingConfirmation) (string, error) {
+	var decision struct {
+		ID    string `json:"id"`
+		Allow bool   `json:"allow"`
+	}
+	if err := json.Unmarshal([]byte(raw), &decision); err != nil || pending == nil || decision.ID == "" || decision.ID != pending.ID {
+		return "", fmt.Errorf("pairing request unavailable")
+	}
+	if decision.Allow {
+		return "y", nil
+	}
+	return "n", nil
 }

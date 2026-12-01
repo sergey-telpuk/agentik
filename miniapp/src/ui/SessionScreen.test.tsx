@@ -227,8 +227,8 @@ describe("SessionScreen", () => {
     await send();
 
     expect(h.started).toEqual([
-      { projectId: "proj-1", agent: "codex", prompt: "and then?", requestId: "req-1", sessionId: "ses-1" },
-      { projectId: "proj-1", agent: "codex", prompt: "one more thing", requestId: "req-2", sessionId: "ses-1" },
+      { projectId: "proj-1", agent: "codex", prompt: "and then?", requestId: "req-1", sessionId: "ses-1", queue: true },
+      { projectId: "proj-1", agent: "codex", prompt: "one more thing", requestId: "req-2", sessionId: "ses-1", queue: true },
     ]);
     const prompts = [...container.querySelectorAll(".bubble-user .bubble-text")].map((p) => p.textContent);
     expect(prompts).toEqual(["first question", "and then?", "one more thing"]);
@@ -255,25 +255,19 @@ describe("SessionScreen", () => {
     expect((window as { pwned?: number }).pwned).toBeUndefined();
   });
 
-  it("disables Send while a turn is running and enables it when the turn finishes", async () => {
+  it("allows queuing while a turn runs and notifies when it finishes", async () => {
     const h = harness([turn("t1", "long job", "running", 0)], {});
     await render(h);
 
     await typeMessage("next message");
-    expect(sendButton().disabled).toBe(true);
-    expect(container.textContent).toContain("The agent is replying");
+    expect(queueButton().disabled).toBe(false);
+    expect(container.textContent).toContain("Next messages are queued");
     expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Thinking…");
     expect(container.querySelector(".broccoli-spinner")).not.toBeNull();
     expect(container.querySelector("details[open]")).toBeNull();
     // Stopping stays available inside the conversation.
     expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Stop response")).toBe(true);
     expect(container.textContent?.match(/Continues on your computer\./g)).toHaveLength(1);
-
-    // Submitting by keyboard does not bypass the disabled button.
-    await act(async () => {
-      container.querySelector("form.composer")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    });
-    expect(h.started).toHaveLength(0);
 
     await act(async () => { (container.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
     const push = h.streams.get("t1");
@@ -292,6 +286,16 @@ describe("SessionScreen", () => {
     expect(sendButton().disabled).toBe(false);
     expect(container.textContent).not.toContain("Closing the app does not cancel the task");
     expect(container.querySelector(".bubble-reply")?.textContent).toBe("done");
+  });
+
+  it("queues the chosen model on the computer while the current response runs", async () => {
+    const h = harness([{ ...turn("t1", "working", "running", 0), model: "big" }], {}, [CODEX]);
+    await render(h);
+    await pick("small");
+    await typeMessage("check the tests next");
+    await act(async () => { queueButton().click(); });
+    expect(h.started[0]).toMatchObject({ sessionId: "ses-1", queue: true, model: "small", prompt: "check the tests next" });
+    expect(composer().value).toBe("");
   });
 
   it("keeps the approval flow inside the conversation", async () => {
@@ -314,7 +318,7 @@ describe("SessionScreen", () => {
     await render(h);
 
     expect(container.querySelector('[role="dialog"]')?.textContent).toContain("npm ci");
-    expect(sendButton().disabled).toBe(true);
+    expect(queueButton().disabled).toBe(true);
     const approve = [...container.querySelectorAll("button")].find((b) => b.textContent === "Approve");
     await act(async () => approve?.click());
     await flush();
@@ -392,7 +396,7 @@ describe("SessionScreen", () => {
       expect(chipLabel()).toBe("Big");
       expect(h.started).toHaveLength(0);
       await typeMessage("next");
-      expect(sendButton().disabled).toBe(true);
+      expect(queueButton().disabled).toBe(false);
 
       const push = h.streams.get("t1");
       (h.api as unknown as { getResult: unknown }).getResult = () =>
@@ -409,3 +413,5 @@ describe("SessionScreen", () => {
     });
   });
 });
+
+function queueButton(): HTMLButtonElement { return container.querySelector(".composer-send") as HTMLButtonElement; }

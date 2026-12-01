@@ -468,11 +468,11 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
       }
       const sessionId = input.sessionId ?? null;
       const model = input.model?.trim() ?? "";
-      const content = JSON.stringify(
+      const content = JSON.stringify([input.queue === true, JSON.stringify(
         model === ""
           ? [computerId, input.projectId, sessionId, input.agent, prompt]
           : [computerId, input.projectId, sessionId, input.agent, prompt, model],
-      );
+      )]);
       const previous = requests.get(input.requestId);
       if (previous !== undefined && previous !== content) {
         return fail("conflict", "This request id was already used for a different task.");
@@ -487,6 +487,7 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
             session_id: sessionId,
             agent: input.agent,
             prompt,
+            ...(input.queue ? { queue: true } : {}),
             ...(model === "" ? {} : { agent_id: input.agent, model }),
           },
           input.requestId,

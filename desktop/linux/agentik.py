@@ -85,12 +85,6 @@ class Window(Gtk.ApplicationWindow):
         scroll.set_min_content_height(100)
         scroll.add(self.log)
         outer.pack_start(scroll, True, True, 0)
-        row = Gtk.Box(spacing=8)
-        self.command = Gtk.Entry(placeholder_text="y / n to confirm a phone, or enter a command")
-        self.command.connect("activate", lambda _: self.send_command())
-        row.pack_start(self.command, True, True, 0)
-        row.pack_start(self.button("Send", self.send_command), False, False, 0)
-        outer.pack_start(row, False, False, 0)
         outer.pack_start(self.label("History and database"), False, False, 0)
         path = self.label(str(self.directory / "agentik.db"))
         path.set_selectable(True)
@@ -131,7 +125,10 @@ class Window(Gtk.ApplicationWindow):
 
     def consume(self, line):
         try:
-            if line.startswith("AGENTIK_NAME:"):
+            if line.startswith("AGENTIK_PAIRING:"):
+                info = json.loads(line[len("AGENTIK_PAIRING:"):])
+                GLib.idle_add(self.show_pairing, info)
+            elif line.startswith("AGENTIK_NAME:"):
                 name = json.loads(line[len("AGENTIK_NAME:"):])
                 if isinstance(name, str):
                     self.name.set_text(name)
@@ -215,9 +212,28 @@ class Window(Gtk.ApplicationWindow):
         except (OSError, ValueError):
             self.append("Could not send command to Agentik.\n")
 
-    def send_command(self):
-        self.send(self.command.get_text())
-        self.command.set_text("")
+    def show_pairing(self, info):
+        if not isinstance(info, dict) or not isinstance(info.get("id"), str):
+            return False
+        details = "\n".join([
+            "Phone: " + (info.get("name") or "Name not provided"),
+            "Telegram ID: " + str(info.get("telegram_user_id") or "Not available"),
+            "Username: " + (info.get("telegram_username") or "Not available"),
+            "Key fingerprint: " + str(info.get("fingerprint", "")),
+            "Requested: " + str(info.get("requested_at", "")),
+            "Expires: " + str(info.get("expires_at", "")),
+            "", "Compare the fingerprint with your phone. Allowing grants access to agents, files and a terminal on this computer."])
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION, text="Allow this phone to connect?")
+        dialog.format_secondary_text(details)
+        dialog.add_button("Reject", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Allow", Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        self.present()
+        allowed = dialog.run() == Gtk.ResponseType.OK
+        dialog.destroy()
+        self.send("pair-decision " + json.dumps({"id": info["id"], "allow": allowed}))
+        self.send("connections")
+        return False
 
     def save_name(self):
         if self.process is None:
@@ -246,9 +262,17 @@ class Window(Gtk.ApplicationWindow):
             row.pack_start(self.label(phone["label"] + " · " + phone["status"]), True, True, 0)
             if isinstance(phone.get("client_id"), int) and phone["client_id"] > 0:
                 row.pack_start(self.button("Rename", lambda identifier=phone["client_id"], name=phone["label"]: self.rename_phone(identifier, name)), False, False, 0)
+            row.pack_start(self.button("Details", lambda details=phone: self.phone_details(details)), False, False, 0)
             row.pack_start(self.button("Disconnect", lambda identifier=phone["id"]: self.disconnect(identifier)), False, False, 0)
             self.connections.pack_start(row, False, False, 0)
         self.connections.show_all()
+
+    def phone_details(self, phone):
+        details = "\n".join(label + ": " + str(phone.get(key) or "Not available") for key, label in [("label", "Phone"), ("status", "Status"), ("paired_at", "Paired"), ("connected_at", "Connection started"), ("telegram_user_id", "Telegram ID"), ("fingerprint", "Key fingerprint")])
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.INFO, text="Phone details", buttons=Gtk.ButtonsType.CLOSE)
+        dialog.format_secondary_text(details + "\n\nHardware model, phone number and battery level are not available.")
+        dialog.run()
+        dialog.destroy()
 
     def rename_phone(self, identifier, name):
         dialog = Gtk.Dialog(title="Phone name", transient_for=self, modal=True)

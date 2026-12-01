@@ -477,6 +477,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		}
 		p := list[0]
 		currentPending = &p
+		details, _ := json.Marshal(map[string]any{"id": p.ID, "name": p.Label, "fingerprint": p.Fingerprint, "telegram_user_id": p.TelegramUserID, "telegram_username": p.TelegramUsername, "requested_at": p.CreatedAt.Format(time.RFC3339), "expires_at": p.ExpiresAt.Format(time.RFC3339)})
+		logLine("AGENTIK_PAIRING:%s", details)
 		logLine(
 			"\nPending pairing confirmation:\n  id:          %s\n  fingerprint: %s\n  telegram:    %d (%s)\n  label:       %s\nConfirm this phone? [y/N]: ",
 			p.ID, p.Fingerprint, p.TelegramUserID, p.TelegramUsername, p.Label,
@@ -510,6 +512,14 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 				continue
 			}
 			cmd := strings.TrimSpace(line)
+			if strings.HasPrefix(cmd, "pair-decision ") {
+				decision, err := pairingDecision(strings.TrimPrefix(cmd, "pair-decision "), currentPending)
+				if err != nil {
+					logLine("Pairing request is no longer available.")
+					continue
+				}
+				cmd = decision
+			}
 			if currentPending != nil {
 				switch strings.ToLower(cmd) {
 				case "y", "yes":

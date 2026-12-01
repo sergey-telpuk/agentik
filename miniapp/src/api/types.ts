@@ -228,6 +228,7 @@ export interface FolderListing {
 }
 
 export interface StartTaskInput {
+  readonly queue?: boolean;
   readonly projectId: string;
   readonly agent: AgentId;
   readonly prompt: string;

@@ -9,7 +9,7 @@ import type { TelegramRuntime } from "../telegram/runtime";
  * Everything from the computer is untrusted and shown as plain text.
  */
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { canRequestCancel, isFinalState } from "../api/taskState";
 import { MAX_PROMPT_LENGTH, type AgentikApi, type AgentModel, type TaskSummary } from "../api/types";
 import { ApprovalSheet } from "./ApprovalSheet";
@@ -55,7 +55,9 @@ function mergeTurns(listed: readonly TaskSummary[], local: readonly TaskSummary[
 }
 
 function lastActive(tasks: readonly TaskSummary[]): TaskSummary | null {
-  for (let i = tasks.length - 1; i >= 0; i--) {
+  const running = tasks.find(t => !isFinalState(t.state) && t.state !== "accepted");
+  if (running) return running;
+  for (let i = 0; i < tasks.length; i++) {
     const task = tasks[i];
     if (task !== undefined && !isFinalState(task.state)) return task;
   }
@@ -171,9 +173,10 @@ export function SessionScreen({
 
   const signature = tasks.map((t) => `${t.id}:${t.state}`).join("|");
   useLayoutEffect(() => {
+    if (tab !== "chat") return;
     const el = scroller();
     if (stick.current && typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight });
-  }, [signature]);
+  }, [signature, tab]);
 
   useEffect(() => {
     if (pending !== null && !autoOpened.current.has(pending.id)) {
@@ -190,7 +193,7 @@ export function SessionScreen({
   const trimmed = draft.trim();
   const tooLong = trimmed.length > MAX_PROMPT_LENGTH;
   const loaded = turns !== null;
-  const canSend = loaded && trimmed !== "" && !tooLong && active === null && !sending;
+  const canSend = loaded && trimmed !== "" && !tooLong && !sending;
 
   async function send(): Promise<void> {
     const content = JSON.stringify([sessionId, trimmed, chosenModel]);
@@ -202,6 +205,7 @@ export function SessionScreen({
       prompt: trimmed,
       requestId: id,
       sessionId,
+      queue: true,
       ...(chosenModel === "" ? {} : { model: chosenModel }),
     });
     if (result.ok) {
@@ -250,6 +254,7 @@ export function SessionScreen({
   const footer = (
     <div className="composer-area">
       {stopControl}
+      {active && <p className="hint">Next messages are queued on your computer.</p>}
       {sendError !== null && (
         <Notice tone="bad" alert title="The message was not sent">
           <p>{sendError}</p>
@@ -294,13 +299,13 @@ export function SessionScreen({
           )}
         </div>
         <button type="submit" className="button button-primary composer-send" disabled={!canSend} aria-busy={sending}>
-          <span className="visually-hidden">{sending ? "Sending…" : "Send"}</span>
+          <span className="visually-hidden">{sending ? "Sending…" : active ? "Queue message" : "Send"}</span>
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       </form>
       <p id={counterId} className={tooLong ? "hint hint-bad" : trimmed.length >= MAX_PROMPT_LENGTH * 0.9 ? "hint" : "visually-hidden"}>
         {active !== null
-          ? "The agent is replying. You can choose a model now for your next message."
+          ? "Your next message will wait on the computer and run after this response."
           : `${trimmed.length} / ${MAX_PROMPT_LENGTH} characters`}
       </p>
     </div>
@@ -324,6 +329,7 @@ export function SessionScreen({
       {turns !== null && (
         <ol className="conversation" aria-label="Conversation">
           {tasks.map((task) => (
+            <Fragment key={task.id}>
             <Turn
               key={task.id}
               api={api}
@@ -334,6 +340,8 @@ export function SessionScreen({
               onReviewApproval={() => setSheetFor(task.pendingApproval?.id ?? null)}
               onReuse={setDraft}
             />
+            {task.state === "accepted" && task.id !== active?.id && <li><button type="button" className="button button-small" onClick={() => { void api.cancelTask(computerId, task.id).then(result => { if (result.ok) onTask(result.value); else setSendError(sentence(result.error.message)); }); }}>Remove queued message</button></li>}
+            </Fragment>
           ))}
         </ol>
       )}

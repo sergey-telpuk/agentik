@@ -146,3 +146,11 @@ For connection failures, check that the desktop app is running and inspect its c
 Known limitations under investigation include refreshing an already open transcript after desktop history cleanup, explicit target-computer selection for new chats when several computers are paired, and immediate display-name synchronization after first pairing or a rename. Reopen the chat to refetch its history. Real-device checks are still needed for Telegram keyboard and fullscreen behavior on each supported mobile platform.
 
 [AGENTIK.md](AGENTIK.md) contains the original architecture design. Some historical project/task-oriented UX descriptions there predate the current chat-oriented interface; this README describes the current source behavior.
+
+### Chat workflow
+
+Each chat has Chat, Changes and Terminal tabs. Switching tabs keeps the terminal session alive; leaving the chat closes it. Completion notices appear inside the open chat, including while viewing its other tabs. No Telegram bot messages or system push notifications are sent.
+
+Messages sent while an agent is working are queued on the computer (up to ten waiting messages in the same chat). They run sequentially after successful responses, on the same agent thread, using the model selected for each message. They do not interrupt or steer the current response. A queued message can be removed before it starts. A failed, cancelled or uncertain response stops subsequent queued messages. Disconnecting the phone does not stop the queue; restarting the daemon uses recovery handling and does not automatically replay work.
+
+New phone connections open an Allow/Reject dialog on macOS and Linux. Compare its key fingerprint with the phone before granting access. The dialog shows the available Telegram identity and request timestamps. Connected-phone Details also shows pairing and connection times. Hardware model, phone number and battery level are not collected.

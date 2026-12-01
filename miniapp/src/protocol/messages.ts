@@ -194,6 +194,7 @@ export interface SessionOpenResult {
 }
 
 export interface TaskStartParams {
+  readonly queue?: boolean;
   readonly project_id: string;
   readonly session_id: string | null;
   readonly agent: string;

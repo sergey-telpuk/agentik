@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
-from gi.repository import GLib
+from gi.repository import GLib, Gtk
 from agentik import Window
 
 FAKE = '''#!/usr/bin/python3
@@ -90,6 +90,21 @@ class DesktopTests(unittest.TestCase):
         self.window.send('status\nreset-access')
         self.assertNotIn('Received: reset-access', self.text())
 
+    def test_pairing_dialog_sends_decision_for_exact_request(self):
+        sent = []
+        self.window.send = sent.append
+        for response, allowed in [(Gtk.ResponseType.OK, True), (Gtk.ResponseType.CANCEL, False)]:
+            def answer():
+                for dialog in Gtk.Window.list_toplevels():
+                    if isinstance(dialog, Gtk.MessageDialog):
+                        dialog.response(response)
+                        return False
+                return True
+            GLib.idle_add(answer)
+            self.window.show_pairing({"id": "request-specific", "name": "My phone", "fingerprint": "test-code"})
+            payload = json.loads(sent[-2].removeprefix("pair-decision "))
+            self.assertEqual(payload, {"id": "request-specific", "allow": allowed})
+
     def test_phone_rename_control_targets_stable_client(self):
         calls = []
         self.window.rename_phone = lambda identifier, name: calls.append((identifier, name))
@@ -103,7 +118,7 @@ class DesktopTests(unittest.TestCase):
     def test_device_controls_and_database_path(self):
         self.window.show_connections([{'id':'test-connection', 'label':'Test phone', 'status':'connected'}])
         row = self.window.connections.get_children()[0]
-        row.get_children()[1].clicked()
+        row.get_children()[-1].clicked()
         wait_for(lambda: 'Received: disconnect test-connection' in self.text())
         self.window.directory.mkdir()
         (self.window.directory / 'agentik.db').write_bytes(b'x' * 8192)

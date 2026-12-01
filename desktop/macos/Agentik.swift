@@ -7,7 +7,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let output = NSTextView()
     private let qr = NSImageView()
     private let state = NSTextField(labelWithString: "Starting…")
-    private let command = NSTextField()
     private let computerName = NSTextField()
     private let nameFeedback = NSTextField(labelWithString: "Choose a name you will recognize in the phone app.")
     private var savingName = false
@@ -72,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         qr.heightAnchor.constraint(equalToConstant: 240).isActive = true
         top.addArrangedSubview(qr)
         let actions = NSStackView(); actions.orientation = .vertical; actions.alignment = .leading; actions.spacing = 12
-        let instructions = NSTextField(wrappingLabelWithString: "Scan the QR code in Agentik on your phone.\n\nCheck the phone details below, then type y and press Return to approve, or n to reject.")
+        let instructions = NSTextField(wrappingLabelWithString: "Scan the QR code in Agentik on your phone.\n\nA connection request will appear here. Review the phone details and choose Allow or Reject.")
         instructions.widthAnchor.constraint(equalToConstant: 400).isActive = true
         actions.addArrangedSubview(instructions)
         actions.addArrangedSubview(button("New QR code", #selector(newQR)))
@@ -103,11 +102,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         content.addArrangedSubview(scroll)
         scroll.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -48).isActive = true
         scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 140).isActive = true
-        let row = NSStackView(); row.orientation = .horizontal; row.spacing = 10
-        command.placeholderString = "y / n to confirm a phone, or enter a command"
-        command.target = self; command.action = #selector(sendCommand)
-        row.addArrangedSubview(command); row.addArrangedSubview(button("Send", #selector(sendCommand)))
-        content.addArrangedSubview(row); row.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
         let historyTitle = NSTextField(labelWithString: "History and database")
         historyTitle.font = .systemFont(ofSize: 13, weight: .semibold)
         content.addArrangedSubview(historyTitle)
@@ -189,7 +183,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         while let newline = stdoutBuffer.firstIndex(of: 10) {
             let line = String(decoding: stdoutBuffer[..<newline], as: UTF8.self)
             stdoutBuffer.removeSubrange(...newline)
-            if line.hasPrefix("AGENTIK_NAME:") {
+            if line.hasPrefix("AGENTIK_PAIRING:") {
+                let json = String(line.dropFirst("AGENTIK_PAIRING:".count))
+                DispatchQueue.main.async { self.showPairing(json) }
+            } else if line.hasPrefix("AGENTIK_NAME:") {
                 let json = String(line.dropFirst("AGENTIK_NAME:".count))
                 if let data = json.data(using: .utf8), let name = try? JSONDecoder().decode(String.self, from: data) { computerName.stringValue = name; if savingName { nameFeedback.stringValue = "Saved. Your phone will show “\(name)”."; savingName = false } }
             } else if line.hasPrefix("Name was not saved:") {
@@ -213,12 +210,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             } else { append(line + "\n") }
         }
     }
+    private func showPairing(_ json: String) {
+        guard let data = json.data(using: .utf8), let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let id = info["id"] as? String else { return }
+        let alert = NSAlert()
+        alert.messageText = "Allow this phone to connect?"
+        let name = (info["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Name not provided"
+        let telegram = (info["telegram_user_id"] as? Int).flatMap { $0 > 0 ? String($0) : nil } ?? "Not available"
+        alert.informativeText = "Phone: \(name)\nTelegram ID: \(telegram)\nUsername: \(info["telegram_username"] as? String ?? "")\nKey fingerprint: \(info["fingerprint"] as? String ?? "")\nRequested: \(info["requested_at"] as? String ?? "")\nExpires: \(info["expires_at"] as? String ?? "")\n\nCompare the fingerprint with your phone. Allowing grants access to agents, files and a terminal on this computer."
+        alert.addButton(withTitle: "Reject")
+        alert.addButton(withTitle: "Allow")
+        NSApp.activate(ignoringOtherApps: true)
+        let allowed = alert.runModal() == .alertSecondButtonReturn
+        guard let encoded = try? JSONSerialization.data(withJSONObject: ["id": id, "allow": allowed]), let command = String(data: encoded, encoding: .utf8) else { return }
+        send("pair-decision " + command)
+        send("connections")
+    }
     private func send(_ text: String) {
         guard process?.isRunning == true, let handle = input?.fileHandleForWriting else { return }
         do { try handle.write(contentsOf: Data((text + "\n").utf8)) }
         catch { append("Could not send command: \(error.localizedDescription)\n") }
     }
-    @objc private func sendCommand() { let text = command.stringValue; command.stringValue = ""; send(text) }
     private func updateHistorySize() {
         func allocatedBytes(_ name: String) -> Int64 {
             guard let values = try? historyDirectory.appendingPathComponent(name).resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]),
@@ -251,7 +262,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     @objc private func clearHistory() { confirmHistoryMaintenance(rebuild: false) }
     @objc private func rebuildHistory() { confirmHistoryMaintenance(rebuild: true) }
-    private struct PhoneConnection: Decodable { let id: String; let label: String; let status: String; let client_id: Int? }
+    private struct PhoneConnection: Decodable { let id: String; let label: String; let status: String; let client_id: Int?; let fingerprint: String?; let telegram_user_id: Int?; let paired_at: String?; let connected_at: String? }
     private func showConnections(_ json: String) {
         guard json != connectionsSnapshot, let data = json.data(using: .utf8), let phones = try? JSONDecoder().decode([PhoneConnection].self, from: data) else { return }
         connectionsSnapshot = json
@@ -269,12 +280,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 rename.toolTip = phone.label
                 row.addArrangedSubview(rename)
             }
+            let details = button("Details", #selector(phoneDetails(_:)))
+            details.toolTip = "Phone: \(phone.label)\nStatus: \(phone.status)\nPaired: \(phone.paired_at ?? "Not available")\nConnection started: \(phone.connected_at ?? "Not available")\nTelegram ID: \(phone.telegram_user_id.map(String.init) ?? "Not available")\nKey fingerprint: \(phone.fingerprint ?? "Not available")\n\nHardware model, phone number and battery level are not available."
+            row.addArrangedSubview(details)
             let disconnect = button("Disconnect", #selector(disconnectPhone(_:)))
             disconnect.identifier = NSUserInterfaceItemIdentifier(phone.id)
             row.addArrangedSubview(disconnect)
             connections.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: connections.widthAnchor).isActive = true
         }
+    }
+    @objc private func phoneDetails(_ sender: NSButton) {
+        let alert = NSAlert(); alert.messageText = "Phone details"; alert.informativeText = sender.toolTip ?? ""; alert.runModal()
     }
     @objc private func renamePhone(_ sender: NSButton) {
         let alert = NSAlert()

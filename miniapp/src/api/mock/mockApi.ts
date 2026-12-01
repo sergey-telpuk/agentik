@@ -193,6 +193,20 @@ class MockTask {
   }
 
   /** Schedules the next step on a real timer. */
+  runAfter(previous: MockTask): void {
+    const listener = (update: TaskUpdate) => {
+      if (!isFinalState(update.task.state)) return;
+      previous.listeners.delete(listener);
+      if (this.state !== "accepted") return;
+      if (update.task.state === "succeeded") this.runLive();
+      else {
+        this.#apply({ kind: "finish", state: "failed", output: "", error: "Queued message was not run because the previous response did not succeed.", after: 0 }, this.#now());
+        this.#flush();
+      }
+    };
+    previous.listeners.add(listener);
+  }
+
   runLive(): void {
     if (this.#timer !== null || this.#paused !== null || isFinalState(this.state)) return;
     const step = this.#queue[0];
@@ -781,11 +795,11 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
       }
       const sessionId = input.sessionId ?? null;
       const model = input.model?.trim() ?? "";
-      const key = JSON.stringify(
+      const key = JSON.stringify([input.queue === true, JSON.stringify(
         model === ""
           ? [computerId, input.projectId, sessionId, input.agent, prompt]
           : [computerId, input.projectId, sessionId, input.agent, prompt, model],
-      );
+      )]);
       const previous = requests.get(input.requestId);
       if (previous !== undefined) {
         return previous.key === key
@@ -810,10 +824,10 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
       if (model !== "" && !(chosen.models ?? []).some((m) => m.id === model)) {
         return fail("invalid", `Model “${model}” is not available for ${chosen.name}.`);
       }
-      const active = [...record.value.tasks.values()].some(
+      const active = [...record.value.tasks.values()].filter(
         (t) => t.projectId === input.projectId && !isFinalState(t.state),
       );
-      if (active) {
+      if (active.length > 0 && (!input.queue || !sessionId || active.length >= 11 || active.some(t => t.sessionId !== sessionId))) {
         return fail("busy", "Another task is still active in this project. Only one active task per project is allowed.");
       }
       const task = new MockTask(
@@ -831,7 +845,9 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
       );
       record.value.tasks.set(task.id, task);
       requests.set(input.requestId, { key, task });
-      task.runLive();
+      const predecessor = active[active.length - 1];
+      if (predecessor) task.runAfter(predecessor);
+      else task.runLive();
       return ok(task.summary());
     },
 
