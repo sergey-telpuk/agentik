@@ -46,3 +46,16 @@ it("keeps failed computers visible and reports partial failures", async () => {
  expect(container.textContent).toContain("two: Stop the active response first.");
  expect(container.textContent).not.toContain("History deleted on");
 });
+it("renders history when the computer takes three seconds to answer", async () => {
+ vi.useFakeTimers();
+ try {
+  const api = {
+   listComputers: async () => ({ok:true,value:[{id:"pc",name:"PC",status:"online"}]}),
+   connect: (_id:string, cb:(s:ConnectionState)=>void) => {cb({phase:"ready",computerName:"PC"});return ()=>undefined;},
+   listConversations: () => new Promise(resolve => setTimeout(()=>resolve({ok:true,value:{conversations:[{sessionId:"s",projectId:"p",agent:"claude",title:"Slow chat",latestState:"succeeded",turns:1,updatedAt:1}],source:"computer",truncated:false,warning:null}}),3000))
+  } as unknown as AgentikApi;
+  await act(async()=>root.render(<ChatsScreen api={api} now={()=>1000} onComputers={vi.fn()} onOpen={vi.fn()} onNew={vi.fn()} onSettings={vi.fn()} />));
+  for(let i=0;i<10;i++) await act(async()=>{ await vi.advanceTimersByTimeAsync(1000); });
+  expect(container.textContent).toContain("Slow chat");
+ } finally { vi.useRealTimers(); }
+});

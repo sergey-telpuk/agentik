@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { TelegramRuntime } from "../telegram/runtime";
 import type { AgentikApi, TerminalClosed } from "../api/types";
 import { sentence } from "./format";
-import { Notice, Page, StatusChip } from "./kit";
+import { Notice, Page } from "./kit";
 import { TerminalInputQueue } from "./terminal/inputQueue";
 import "./terminal/terminal.css";
 import { createXtermView, type TerminalSize, type TerminalView, type TerminalViewFactory } from "./terminal/view";
 
 interface Props {
   readonly api: AgentikApi;
+  readonly runtime?: TelegramRuntime;
   readonly computerId: string;
   readonly projectId: string;
   readonly projectName: string;
@@ -57,7 +59,9 @@ export function closedText(closed: TerminalClosed): string {
   }
 }
 
-export function TerminalScreen({ api, computerId, projectId, projectName, createView = createXtermView, onBack }: Props) {
+export function TerminalScreen({ runtime, api, computerId, projectId, projectName, createView = createXtermView, onBack }: Props) {
+  const [expanded, setExpanded] = useState(false);
+  const nativeFullscreen = useRef(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const [command, setCommand] = useState("");
   const [fontSize, setFontSize] = useState(14);
@@ -209,6 +213,44 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
     if (fitted && id) void api.resizeTerminal(computerId, id, fitted.cols, fitted.rows);
   }
 
+  async function toggleFullscreen(): Promise<void> {
+    const next = !expanded;
+    setExpanded(next);
+    try {
+      if (runtime?.isMiniApp && runtime.setFullscreen) {
+        nativeFullscreen.current = await runtime.setFullscreen(next);
+      } else if (next && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+        nativeFullscreen.current = true;
+      } else if (!next && document.fullscreenElement) {
+        await document.exitFullscreen();
+        nativeFullscreen.current = false;
+      }
+    } catch { /* The full-window layout also works in clients without native fullscreen. */ }
+  }
+
+  useEffect(() => {
+    if (!expanded) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [expanded]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const size = viewRef.current?.fit();
+      const id = sessionRef.current;
+      if (size && id) void api.resizeTerminal(computerId, id, size.cols, size.rows);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expanded, api, computerId]);
+
+  useEffect(() => () => {
+    if (!nativeFullscreen.current) return;
+    if (runtime?.isMiniApp && runtime.setFullscreen) void runtime.setFullscreen(false).catch(() => undefined);
+    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }, [runtime]);
+
   const status =
     phase.kind === "open"
       ? { tone: "ok" as const, label: "Connected" }
@@ -217,11 +259,12 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
         : { tone: "neutral" as const, label: "Closed" };
 
   return (
+    <div className={expanded ? "terminal-screen terminal-screen-full" : "terminal-screen"} style={expanded ? { height: viewportHeight } : undefined}>
     <Page
       title="Terminal"
-      subtitle={projectName}
+      subtitle={`${projectName} · ${status.label}`}
       onBack={onBack}
-      actions={<><StatusChip tone={status.tone} label={status.label} pulse={phase.kind === "opening"} />{phase.kind === "open" && <button type="button" className="icon-button" aria-label="Close terminal" title="Close terminal" onClick={() => void close()}>×</button>}</>}
+      actions={<><button type="button" className="icon-button" aria-label={expanded ? "Exit terminal full screen" : "Full screen terminal"} title={expanded ? "Exit full screen" : "Full screen"} aria-pressed={expanded} onClick={() => void toggleFullscreen()}>⛶</button>{phase.kind === "open" && <button type="button" className="icon-button" aria-label="Close terminal" title="Close terminal" onClick={() => void close()}>×</button>}</>}
       footer={
         phase.kind === "closed" || phase.kind === "error" ? (
           <button type="button" className="button button-primary button-block" onClick={reopen}>
@@ -245,7 +288,7 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
           <p>{notice}</p>
         </Notice>
       )}
-      <section className="terminal-workspace" style={{ height: Math.max(240, viewportHeight - 190) }}>
+      <section className="terminal-workspace" style={expanded ? undefined : { height: Math.max(240, viewportHeight - 190) }}>
       <div ref={hostRef} className="terminal-host" aria-label="Terminal output" />
       {phase.kind === "open" && (
         <><div className="terminal-tools" role="toolbar" aria-label="Terminal tools">
@@ -267,10 +310,11 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
         </form></>
       )}
       </section>
-      <p className="hint">
-        A full shell on the computer in this project folder, running as your user. It ends when you leave this screen,
+      <p className="hint terminal-description">
+        A full shell on the computer in this chat's working folder, running as your user. It ends when you leave this screen,
         lose the connection, or after 30 minutes without activity.
       </p>
     </Page>
+    </div>
   );
 }

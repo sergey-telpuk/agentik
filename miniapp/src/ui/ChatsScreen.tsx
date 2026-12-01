@@ -117,6 +117,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
   useEffect(() => {
     if (computers === null || computers.length === 0 || deletingRow !== null || clearing) return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     // One request per computer; a computer that fails is reported without
     // hiding the conversations of the others.
     const live = computers.filter((c) => readyIds.includes(c.id));
@@ -147,9 +148,14 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
         rows,
         warning: failed.length > 0 ? `Could not reach ${failed.join(", ")}.` : null,
       });
+    }).catch((error: unknown) => {
+      if (!cancelled) setState({ kind: "error", message: sentence(error instanceof Error ? error.message : "Could not load chats") });
+    }).finally(() => {
+      if (!cancelled) timer = setTimeout(() => setTick(n => n + 1), REFRESH_MS);
     });
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [api, computers, readyIds, tick, deletingRow, clearing]);
 
@@ -166,15 +172,6 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
         ? { kind: "error", message: Object.values(connectionErrors).join(" ") }
         : state;
   const rows = effective.kind === "ready" ? effective.rows.filter(row => readyIds.includes(row.computerId)) : [];
-  useEffect(() => {
-    if (readyIds.length === 0) return;
-    const timer = setInterval(() => setTick((n) => n + 1), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [readyIds]);
-
-  // Only worth naming the folder when conversations are spread across several.
-  const manyProjects = new Set(rows.map((r) => r.projectId)).size > 1;
-
   async function confirmDelete(): Promise<void> {
     const row = pendingDelete;
     if (row === null) return;
@@ -307,7 +304,6 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
                     {running && <span className={status.pulse ? "dot dot-pulse" : "dot"} aria-hidden="true" />}
                     {/* A running agent: what it is doing now. A finished one: when it finished. */}
                     {running ? status.label : relativeTime(row.updatedAt, current)}
-                    {manyProjects && <span className="chat-where"> · {row.projectId}</span>}
                   </span>
                 </button>
                 <button

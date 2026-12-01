@@ -308,6 +308,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
     case "terminal":
       return (
         <TerminalScreen
+          runtime={services.runtime}
           api={api}
           computerId={route.computer.id}
           projectId={route.projectId}

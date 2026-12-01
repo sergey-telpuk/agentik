@@ -1,0 +1,91 @@
+# Agentik
+
+Agentik lets you use AI coding agents installed on your computer from a Telegram Mini App. The phone provides chats and a remote terminal; the desktop application runs the agents and stores Agentik history.
+
+## Get started
+
+1. Download the macOS app for Apple Silicon or Intel from the [downloads page](https://sergey-telpuk.github.io/agentik/downloads/).
+2. Extract the ZIP, move `Agentik.app` to Applications, and double-click it. macOS 13 or later is required. Packages are currently ad-hoc signed, not notarized; macOS may require first-launch approval in Privacy & Security.
+3. Install and sign in to the agents you want to use on the computer: Codex, Claude Code, or Cursor Agent. Agentik uses their existing local authentication.
+4. Open Agentik in Telegram, scan the desktop QR code, and approve the phone in the desktop application.
+5. Create a chat, choose an available agent and model, and send a message. A working folder is optional; the default is the computer user's home directory.
+
+The [web application](https://sergey-telpuk.github.io/agentik/) is intended to run inside Telegram. Pairing requires supported Telegram secure storage; an ordinary browser is not a replacement for the Telegram client.
+
+The desktop window starts the daemon automatically. Stop/Start controls it; closing the window or quitting stops it. Agentik does not install a background service or login item. Do not run a standalone daemon alongside the desktop app with the same identity.
+
+## Chats and terminal
+
+The main navigation is organized around chats, not projects. A chat belongs to one computer, agent, and working folder. Models offered by that agent can be changed for the next message, including while a reply is running. Changing the picker does not change an already running reply. To use another agent, create another chat.
+
+Open terminal from a chat to start a shell in its working folder. The terminal includes special keys, clipboard controls, font sizing, and a command input. Tap the full-screen button beside the title to expand it without restarting the shell. Compatible Telegram clients also hide their surrounding chrome; other clients use the available window area.
+
+Leaving the terminal screen, losing the connection, stopping the desktop app, or reaching the inactivity timeout ends the shell. Terminal sessions do not support later reattachment. Commands run with the computer user's permissions.
+
+## Data and access
+
+Agentik history is stored on the computer in SQLite:
+
+```text
+~/Library/Application Support/Agentik/agentik.db
+```
+
+The desktop app shows the full path and separate database/journal sizes. Its display name is saved in `desktop-settings.json` beside the database. The default name is `Agentik` and can be changed in the desktop window.
+
+The phone persistently retains identity and computer pairing information, not chat transcripts. Messages are held in memory while the application is open and fetched from the computer. Installed agents may maintain their own history independently of Agentik.
+
+Desktop history cleanup and database recreation remove Agentik chats and saved folder entries, compact SQLite, and preserve device pairings. They do not delete working folders or agent-owned history. Maintenance runs in the background without disconnecting paired devices and refuses to start while an agent response is active. An empty history still occupies space for the database schema and pairing metadata; its size will not be zero.
+
+Connected phones are listed in the desktop app. Disconnect closes a connection but keeps trust, so that phone can reconnect. **Reset access & new QR** revokes existing trust and requires phones to pair again. Ordinary **New QR** only renews the invitation. Local approval is required for pairing.
+
+Connections use WebRTC with an authenticated Noise session. The relay provides signaling and TURN fallback when direct connectivity is unavailable. TURN forwards encrypted traffic. Installed agents communicate with their respective providers under their own configuration and account; Agentik is not an offline model runner.
+
+## Development
+
+Requirements: Node.js 22.13 or later, Go as pinned in `daemon/go.mod`, and Xcode command line tools for the native macOS host.
+
+| Directory | Purpose |
+| --- | --- |
+| `miniapp/` | React/TypeScript Telegram client and terminal |
+| `daemon/` | Go runtime, installed-agent adapters, SQLite storage, pairing and terminal |
+| `relay/` | Signaling relay |
+| `desktop/macos/` | Native AppKit application and packaging |
+| `.github/workflows/` | Validation and publication workflows |
+
+Install and start the frontend:
+
+```sh
+cd miniapp
+npm ci
+npm run dev -- --host 127.0.0.1
+```
+
+The `/?scenario=happy` URL uses demo data for UI development. It does not connect to a real computer or execute commands.
+
+Run checks from the repository root:
+
+```sh
+(cd miniapp && npm run typecheck && npm run lint && npm test && npm run build)
+(cd relay && npm ci && npm run typecheck && npm test)
+(cd daemon && GOTOOLCHAIN=auto go test -race ./... && GOTOOLCHAIN=auto go vet ./...)
+```
+
+Build a local daemon, then package the macOS application:
+
+```sh
+mkdir -p dist
+(cd daemon && GOTOOLCHAIN=auto go build -o ../dist/agentik-darwin-arm64 ./cmd/agentik)
+bash desktop/macos/package.sh dist/agentik-darwin-arm64 arm64 local dist
+```
+
+That example targets an Apple Silicon development machine. Intel packaging needs an `amd64` daemon binary and the `amd64` packaging argument. See [macOS packaging](desktop/macos/README.md) for signing and release checks.
+
+## Publication and troubleshooting
+
+Pushes to `main` trigger CI and the separate GitHub Pages workflow. The Pages workflow builds the web client and macOS packages, then publishes them together. A successful push alone does not mean the downloads or Mini App have updated; check the deployment workflow result. Downloaded desktop applications must be replaced with a new build to receive desktop fixes.
+
+For connection failures, check that the desktop app is running and inspect its connection log. Mobile networks may require TURN fallback. For missing agents, verify their installation and authentication under the same macOS user running Agentik. A successful connection does not imply that every agent is authenticated.
+
+Known limitations under investigation include refreshing an already open transcript after desktop history cleanup, explicit target-computer selection for new chats when several computers are paired, and immediate display-name synchronization after first pairing or a rename. Reopen the chat to refetch its history. Real-device checks are still needed for Telegram keyboard and fullscreen behavior on each supported mobile platform.
+
+[AGENTIK.md](AGENTIK.md) contains the original architecture design. Some historical project/task-oriented UX descriptions there predate the current chat-oriented interface; this README describes the current source behavior.

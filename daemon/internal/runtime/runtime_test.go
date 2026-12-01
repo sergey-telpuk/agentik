@@ -25,6 +25,8 @@ import (
 
 // fakeAdapter implements codex.Adapter deterministically for runtime tests.
 type fakeAdapter struct {
+	diagnoseHook func()
+
 	status      codex.AgentStatus
 	launchCount atomic.Int64
 	mu          sync.Mutex
@@ -35,7 +37,12 @@ func (f *fakeAdapter) Name() string { return codex.AgentName }
 func (f *fakeAdapter) Capabilities() codex.Capabilities {
 	return codex.Capabilities{SupportsResume: true, SupportsCancel: true}
 }
-func (f *fakeAdapter) Diagnose(_ context.Context) codex.AgentStatus { return f.status }
+func (f *fakeAdapter) Diagnose(_ context.Context) codex.AgentStatus {
+	if f.diagnoseHook != nil {
+		f.diagnoseHook()
+	}
+	return f.status
+}
 
 func (f *fakeAdapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb codex.TurnCallbacks) (codex.ActiveTurn, error) {
 	f.launchCount.Add(1)
@@ -926,4 +933,47 @@ func indexOf(s, sub string) int {
 		}
 	}
 	return -1
+}
+
+func TestCancelDuringDiagnosisFinishesWithoutLaunching(t *testing.T) {
+	adapter, _ := continuationAdapter()
+	h := newHarness(t, adapter)
+	key, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	pc := pairPhone(t, h, key)
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+	adapter.diagnoseHook = func() {
+		var n int
+		_ = h.db.SQL().QueryRow(`SELECT COUNT(*) FROM tasks WHERE state='accepted'`).Scan(&n)
+		if n > 0 {
+			once.Do(func() { close(entered) })
+			<-release
+		}
+	}
+	resp, _ := h.call(pc, "audit-start", "task.start", map[string]any{"project_id": "proj-a", "agent": "codex", "prompt": "audit"})
+	if !resp.OK {
+		t.Fatal(resp.Error)
+	}
+	var started runtime.TaskResult
+	b, _ := json.Marshal(resp.Result)
+	_ = json.Unmarshal(b, &started)
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("diagnosis did not begin")
+	}
+	cancelled, _ := h.call(pc, "audit-cancel", "task.cancel", map[string]any{"task_id": started.Task.TaskID})
+	close(release)
+	if !cancelled.OK {
+		t.Fatal(cancelled.Error)
+	}
+	pc.waitEvent(t, time.Second, func(e runtime.OutboundEvent) bool {
+		b, _ := json.Marshal(e.Data)
+		return contains(string(b), `"cancelled"`)
+	})
+	if adapter.launchCount.Load() != 0 {
+		t.Fatal("cancelled task launched the agent")
+	}
 }

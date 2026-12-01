@@ -25,10 +25,10 @@
   --text: var(--tg-theme-text-color, var(--fb-text));
   --hint: var(--tg-theme-hint-color, var(--fb-hint));
   --subtitle: var(--tg-theme-subtitle-text-color, var(--hint));
-  --link: var(--tg-theme-link-color, var(--fb-link));
-  --accent: var(--tg-theme-accent-text-color, var(--link));
-  --button: var(--tg-theme-button-color, var(--fb-button));
-  --button-text: var(--tg-theme-button-text-color, var(--fb-button-text));
+  --link: var(--fb-link);
+  --accent: var(--fb-link);
+  --button: var(--fb-button);
+  --button-text: var(--fb-button-text);
   --destructive: var(--tg-theme-destructive-text-color, var(--fb-destructive));
   --separator: var(--tg-theme-section-separator-color, var(--fb-separator));
   --header-bg: var(--tg-theme-header-bg-color, var(--bg));
@@ -55,8 +55,8 @@
     --fb-section-bg: #17212b;
     --fb-text: #f5f5f5;
     --fb-hint: #8b98a5;
-    --fb-link: #6ab3f3;
-    --fb-button: #5288c1;
+    --fb-link: #72d6c6;
+    --fb-button: #087f75;
     --fb-separator: #26323e;
     --fb-ok: #4cc38a;
     --fb-warn: #e0a84a;

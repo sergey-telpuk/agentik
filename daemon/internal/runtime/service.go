@@ -1466,6 +1466,9 @@ func (s *Service) executeTask(
 	}
 
 	if !s.transitionTask(taskID, sessionID, TaskStarting, "starting agent process") {
+		if s.isCancelRequested(taskID) {
+			s.finishTask(taskID, sessionID, TaskCancelled, "", "", "cancelled during agent diagnosis")
+		}
 		return
 	}
 

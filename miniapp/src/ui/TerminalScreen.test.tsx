@@ -5,6 +5,7 @@ import type { AgentikApi, ApiResult, ConversationListing, OpenTerminalInput, Ter
 import { ProjectScreen } from "./ProjectScreen";
 import type { TerminalView } from "./terminal/view";
 import { TerminalScreen } from "./TerminalScreen";
+import { noTelegramRuntime, type TelegramRuntime } from "../telegram/runtime";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -91,10 +92,11 @@ function fakeApi(open: ApiResult<{ sessionId: string; projectId: string }> = { o
   return Object.assign(state, { api: api as AgentikApi });
 }
 
-async function render(fake: FakeTerminalApi, view: FakeView): Promise<void> {
+async function render(fake: FakeTerminalApi, view: FakeView, runtime: TelegramRuntime = noTelegramRuntime): Promise<void> {
   await act(async () => {
     root.render(
       <TerminalScreen
+        runtime={runtime}
         api={fake.api}
         computerId="c1"
         projectId="proj-1"
@@ -114,6 +116,45 @@ function button(label: string): HTMLButtonElement | undefined {
 }
 
 describe("TerminalScreen", () => {
+  it("requests Telegram fullscreen and exits it when leaving the terminal", async () => {
+    const setFullscreen = vi.fn(async (enabled: boolean) => enabled);
+    const fake = fakeApi();
+    await render(fake, new FakeView(), { ...noTelegramRuntime, isMiniApp: true, setFullscreen });
+    await act(async () => { button("Full screen terminal")?.click(); });
+    expect(setFullscreen).toHaveBeenLastCalledWith(true);
+    await act(async () => { root.render(null); });
+    expect(setFullscreen).toHaveBeenLastCalledWith(false);
+    expect(document.body.style.overflow).not.toBe("hidden");
+    expect(fake.closed).toEqual(["term_1"]);
+  });
+
+  it("keeps the expanded layout when native fullscreen is unavailable", async () => {
+    const setFullscreen = vi.fn(async () => { throw new Error("Unsupported client"); });
+    const fake = fakeApi();
+    await render(fake, new FakeView(), { ...noTelegramRuntime, isMiniApp: true, setFullscreen });
+    await act(async () => { button("Full screen terminal")?.click(); });
+    expect(container.querySelector(".terminal-screen-full")).not.toBeNull();
+    expect(fake.opened).toHaveLength(1);
+    await act(async () => { button("Exit terminal full screen")?.click(); });
+    expect(container.querySelector(".terminal-screen-full")).toBeNull();
+  });
+
+  it("expands and restores the terminal without restarting its shell", async () => {
+    const fake = fakeApi();
+    const view = new FakeView();
+    await render(fake, view);
+    await act(async () => { button("Full screen terminal")?.click(); });
+    expect(container.querySelector(".terminal-screen-full")).not.toBeNull();
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(button("Exit terminal full screen")).toBeDefined();
+    expect(fake.opened).toHaveLength(1);
+    expect(fake.closed).toHaveLength(0);
+    await act(async () => { button("Exit terminal full screen")?.click(); });
+    expect(container.querySelector(".terminal-screen-full")).toBeNull();
+    expect(document.body.style.overflow).not.toBe("hidden");
+    expect(fake.opened).toHaveLength(1);
+    expect(view.disposed).toBe(false);
+  });
   it("opens a terminal in the project with the fitted size", async () => {
     const fake = fakeApi();
     await render(fake, new FakeView());

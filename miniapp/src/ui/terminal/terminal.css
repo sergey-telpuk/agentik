@@ -28,3 +28,18 @@
 .terminal-command { display: flex; gap: 8px; flex-shrink: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
 .terminal-command input { min-width: 0; flex: 1; font-size: 16px; }
 .terminal-command button { min-height: 44px; }
+
+.terminal-screen-full {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg, #f5f6f8);
+  padding-top: calc(max(env(safe-area-inset-top), var(--tg-safe-top, 0px)) + var(--tg-content-top, 0px));
+  box-sizing: border-box;
+}
+.terminal-screen-full > .page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.terminal-screen-full .page-header { flex-shrink: 0; padding-block: 4px; }
+.terminal-screen-full .subtitle, .terminal-screen-full .terminal-description { display: none; }
+.terminal-screen-full .page-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 6px; overflow: auto; }
+.terminal-screen-full .terminal-workspace { flex: 1; min-height: 0; }
+.terminal-screen-full .terminal-host { min-height: 60px; }
