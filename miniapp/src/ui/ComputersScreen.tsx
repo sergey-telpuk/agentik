@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { AgentikApi, Computer } from "../api/types";
 import agentikIcon from "../assets/agentik-icon.svg";
 import type { PersistenceState } from "../storage/pinnedDevices";
-import { sentence, shortId } from "./format";
+import { sentence } from "./format";
 import { Empty, Notice, Page, Section, SettingsButton, SkeletonList } from "./kit";
 
 interface Props {
@@ -149,7 +149,6 @@ export function ComputersScreen({ api, persistence, onAdd, onOpen, onSettings }:
               <img className="row-icon computer-icon" src={agentikIcon} alt="" width={48} height={48} />
               <button type="button" className="row-main computer-row-main">
                 <span className="row-title computer-name">{c.name}</span>
-                <span className="row-secondary computer-id mono">{shortId(c.id)}</span>
               </button>
               <button type="button" className="button button-primary button-pill" aria-label={`Open ${c.name}`}>
                 OPEN

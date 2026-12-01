@@ -53,7 +53,7 @@ async function show(computers: Computer[], onOpen = vi.fn()): Promise<ReturnType
 }
 
 describe("ComputersScreen row", () => {
-  it("renders icon, name, short id and OPEN", async () => {
+  it("renders icon, name and OPEN without a technical id", async () => {
     const c = computer("online", 1);
     await show([c]);
     const row = container.querySelector("li.computer-row");
@@ -62,7 +62,8 @@ describe("ComputersScreen row", () => {
     expect(icon?.getAttribute("src")).toMatch(/^data:image\/svg\+xml|\.svg$/);
     expect(icon?.getAttribute("alt")).toBe("");
     expect(row?.querySelector(".computer-name")?.textContent).toBe("Box online");
-    expect(row?.querySelector(".computer-id")?.textContent).toBe("abcd 1efg …");
+    expect(row?.textContent).not.toContain(c.id);
+    expect(row?.querySelector(".computer-id")).toBeNull();
     const open = row?.querySelector("button.button-primary");
     expect(open?.textContent).toBe("OPEN");
     expect(open?.getAttribute("aria-label")).toBe("Open Box online");
@@ -74,8 +75,8 @@ describe("ComputersScreen row", () => {
     expect(rows).toHaveLength(STATUSES.length);
     for (const row of rows) {
       expect(row.querySelector(".chip, .dot")).toBeNull();
-      // The row holds the name, the id and OPEN only.
-      expect(row.textContent).toMatch(/^Box [a-z_]+\w{4} \w{4} …OPEN$/);
+      // The row holds the name and OPEN only.
+      expect(row.textContent).toMatch(/^Box [a-z_]+OPEN$/);
       expect(row.textContent).not.toMatch(/seen|never|!/i);
     }
   });
