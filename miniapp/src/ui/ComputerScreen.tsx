@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { Agent, AgentikApi, Computer, ConnectionState, Project } from "../api/types";
+import type { Agent, AgentikApi, Computer, ConnectionState } from "../api/types";
 import { CONNECTION_STEPS, connectionText, sentence } from "./format";
-import { ConfirmDialog, Empty, Notice, Page, Section, SettingsButton, SkeletonList, StatusChip } from "./kit";
+import { ConfirmDialog, Notice, Page, Section, SettingsButton, SkeletonList, StatusChip } from "./kit";
 
 interface Props {
   readonly api: AgentikApi;
@@ -10,15 +10,13 @@ interface Props {
   readonly onRetry: () => void;
   readonly onForget: () => void;
   readonly onSettings: () => void;
-  readonly onOpenProject: (project: Project) => void;
-  /** Where folders are added and removed; the daemon takes no flags. */
-  readonly onFolders: () => void;
+  readonly onChats: () => void;
   readonly onBack: () => void;
 }
 
 type Loaded =
   | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly projects: Project[]; readonly agents: Agent[] }
+  | { readonly kind: "ready"; readonly agents: Agent[] }
   | { readonly kind: "error"; readonly message: string };
 
 const STEP_ORDER = ["connecting", "handshaking", "awaiting_local_approval", "synchronizing", "ready"];
@@ -48,7 +46,7 @@ function ConnectionProgress({ connection, skipConfirm }: { connection: Connectio
   );
 }
 
-export function ComputerScreen({ api, computer, connection, onRetry, onForget, onSettings, onOpenProject, onFolders, onBack }: Props) {
+export function ComputerScreen({ api, computer, connection, onRetry, onForget, onSettings, onChats, onBack }: Props) {
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [confirmingForget, setConfirmingForget] = useState(false);
   const ready = connection?.phase === "ready";
@@ -57,21 +55,12 @@ export function ComputerScreen({ api, computer, connection, onRetry, onForget, o
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    const refresh = () => { void Promise.all([api.listProjects(computer.id), api.listAgents(computer.id)]).then(([projects, agents]) => {
+    void api.listAgents(computer.id).then((agents) => {
       if (cancelled) return;
-      if (!projects.ok) setLoaded({ kind: "error", message: sentence(projects.error.message) });
-      else if (!agents.ok) setLoaded({ kind: "error", message: sentence(agents.error.message) });
-      else setLoaded({ kind: "ready", projects: projects.value, agents: agents.value });
-    }); };
-    refresh();
-    const timer = setInterval(() => {
-      void api.listProjects(computer.id).then((projects) => {
-        if (cancelled || !projects.ok) return;
-        setLoaded((previous) => previous.kind === "ready" ? { ...previous, projects: projects.value } : previous);
-      });
-    }, 2000);
+      if (!agents.ok) setLoaded({ kind: "error", message: sentence(agents.error.message) });
+      else setLoaded({ kind: "ready", agents: agents.value });
+    });
     return () => {
-      clearInterval(timer);
       cancelled = true;
     };
   }, [api, computer.id, ready]);
@@ -119,44 +108,9 @@ export function ComputerScreen({ api, computer, connection, onRetry, onForget, o
           <p className="hint">Choose an agent and model when starting a chat.</p>
         </Section>
       )}
-      {ready && (
-        <Section title="Saved folders">
-          <p className="hint">Working folders on this computer. Clearing all data removes these entries, not the files on disk.</p>
-          {loaded.kind === "loading" && <SkeletonList rows={3} label="Loading folders" />}
-          {loaded.kind === "error" && (
-            <Notice tone="bad" alert>
-              <p>{loaded.message}</p>
-            </Notice>
-          )}
-          {loaded.kind === "ready" && loaded.projects.length === 0 && (
-            <Empty
-              title="No folders yet."
-              action={
-                <button type="button" className="button button-primary" onClick={onFolders}>
-                  Add a folder
-                </button>
-              }
-            >
-              <p>Add the folders an agent may work in. Nothing has to be configured on the computer.</p>
-            </Empty>
-          )}
-          {loaded.kind === "ready" && loaded.projects.length > 0 && (
-            <ul className="card-list">
-              {loaded.projects.map((p) => (
-                <li key={p.id} className="card">
-                  <button type="button" className="card-main" onClick={() => onOpenProject(p)}>
-                    <span className="card-title-row">
-                      <span className="card-title">{p.name}</span>
-                      {p.activeTasks > 0 && <StatusChip tone="info" label={`${p.activeTasks} active`} pulse />}
-                    </span>
-                    {p.path && <span className="card-meta mono folder-full-path">{p.path}</span>}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      )}
+      {ready && <button type="button" className="button button-primary button-block" onClick={onChats}>Open chats</button>}
+      {ready && loaded.kind === "loading" && <SkeletonList rows={1} label="Loading agents" />}
+      {ready && loaded.kind === "error" && <Notice tone="warn"><p>{loaded.message}</p></Notice>}
       {connection?.phase !== "failed" || connection.retryable ? (
         <button type="button" className="button button-ghost forget-button" onClick={() => setConfirmingForget(true)}>
           Forget this computer

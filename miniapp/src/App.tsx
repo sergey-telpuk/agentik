@@ -7,12 +7,9 @@ import type { PinnedDeviceStore } from "./storage/pinnedDevices";
 import { AccessEndedScreen } from "./ui/AccessEndedScreen";
 import { ComputerScreen } from "./ui/ComputerScreen";
 import { ChatsScreen } from "./ui/ChatsScreen";
-import { FoldersScreen } from "./ui/FoldersScreen";
 import { StartChatScreen } from "./ui/StartChatScreen";
 import { ComputersScreen } from "./ui/ComputersScreen";
-import { NewTaskScreen } from "./ui/NewTaskScreen";
 import { PairScreen } from "./ui/PairScreen";
-import { ProjectScreen } from "./ui/ProjectScreen";
 import { SettingsScreen, type ScenarioOption } from "./ui/SettingsScreen";
 import { SessionScreen } from "./ui/SessionScreen";
 import { TerminalScreen } from "./ui/TerminalScreen";
@@ -21,20 +18,11 @@ import { Notice, Page, SkeletonList } from "./ui/kit";
 type Route =
   | { readonly name: "chats" }
   | { readonly name: "start_chat" }
-  | { readonly name: "folders"; readonly computer: Computer }
   | { readonly name: "computers" }
   | { readonly name: "pair" }
   | { readonly name: "settings" }
   /** `session` is unique per visit, so a state from an earlier visit is never shown. */
   | { readonly name: "computer"; readonly computer: Computer; readonly session: number }
-  | { readonly name: "project"; readonly computer: Computer; readonly projectId: string; readonly projectName: string }
-  | {
-      readonly name: "new_task";
-      readonly computer: Computer;
-      readonly projectId: string;
-      readonly projectName: string;
-      readonly initialPrompt: string;
-    }
   | {
       readonly name: "session";
       readonly computer: Computer;
@@ -251,7 +239,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
               if (!result.ok) return;
               const computer = result.value.find((c) => c.id === computerId);
               if (computer === undefined) return;
-              push({ name: "session", computer, sessionId, projectId, projectName: projectId === "" ? "Home" : projectId, initialTurn: null });
+              push({ name: "session", computer, sessionId, projectId, projectName: computer.name, initialTurn: null });
             });
           }}
           onNew={() => push({ name: "start_chat" })}
@@ -276,15 +264,6 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
             })
           }
           onComputers={() => push({ name: "computers" })}
-          onBack={back}
-        />
-      );
-    case "folders":
-      return (
-        <FoldersScreen
-          api={api}
-          computerId={route.computer.id}
-          computerName={route.computer.name}
           onBack={back}
         />
       );
@@ -322,23 +301,8 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
           onForget={() => {
             void api.forgetComputer(route.computer.id).then(home);
           }}
-          onOpenProject={(p) => push({ name: "project", computer: route.computer, projectId: p.id, projectName: p.name })}
-          onFolders={() => push({ name: "folders", computer: route.computer })}
+          onChats={home}
           onBack={home}
-        />
-      );
-    case "project":
-      return (
-        <ProjectScreen
-          api={api}
-          computerId={route.computer.id}
-          projectId={route.projectId}
-          projectName={route.projectName}
-          now={now}
-          onNewTask={() => push({ ...route, name: "new_task", initialPrompt: "" })}
-          onOpenSession={(sessionId) => push({ ...route, name: "session", sessionId, initialTurn: null })}
-          onOpenTerminal={() => push({ ...route, name: "terminal" })}
-          onBack={back}
         />
       );
     case "terminal":
@@ -348,30 +312,6 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
           computerId={route.computer.id}
           projectId={route.projectId}
           projectName={route.projectName}
-          onBack={back}
-        />
-      );
-    case "new_task":
-      return (
-        <NewTaskScreen
-          onOpenTerminal={() => push({ name: "terminal", computer: route.computer, projectId: route.projectId, projectName: route.projectName })}
-          api={api}
-          computerId={route.computer.id}
-          computerName={connection?.phase === "ready" ? connection.computerName : route.computer.name}
-          projectId={route.projectId}
-          projectName={route.projectName}
-          initialPrompt={route.initialPrompt}
-          newRequestId={newRequestId}
-          onStarted={(task) =>
-            replace({
-              name: "session",
-              computer: route.computer,
-              projectId: route.projectId,
-              projectName: route.projectName,
-              sessionId: task.sessionId,
-              initialTurn: task,
-            })
-          }
           onBack={back}
         />
       );

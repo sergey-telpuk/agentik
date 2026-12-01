@@ -232,7 +232,7 @@ describe("App", () => {
     expect(summary).not.toContain(String(wire["invitation_id"]));
   });
 
-  it("submits pairing over Noise XX, waits for local approval, unlocks projects, starts and stops a task", async () => {
+  it("submits pairing over Noise XX, waits for local approval, opens chats directly, starts and stops a response", async () => {
     const daemonKeys = await generateNoiseKeyPair();
     const wire = validWire({ noise_public_key: encodeBase64Url(daemonKeys.publicKey) });
     const deviceId = String(wire["device_id"]);
@@ -261,13 +261,14 @@ describe("App", () => {
         case "pair.submit":
           expect(frame.params["invitation_secret"]).toBe(wire["invitation_secret"]);
           return { result: { state: "awaiting_local_approval", device_id: deviceId, verification_code: "ab:cd:ef:01" } };
+        case "fs.list":
+          return { result: { path: "/Users/demo", parent: "/Users", directories: [] } };
         case "project.list":
           return { result: { projects: [{ project_id: "repo", name: "agentik", agents: ["codex"] }] } };
         case "agent.list":
           return { result: { agents: [{ name: "codex", available: true, authenticated: true, version: "0.160.0" }] } };
         case "session.list":
-          // A computer that predates conversation listing.
-          return { error: { code: "bad_request", message: 'unknown method "session.list"' } };
+          return { result: { sessions: [], truncated: false } };
         case "task.start":
           current = taskView("running", String(frame.params["prompt"]));
           return { result: { task: current } };
@@ -313,13 +314,13 @@ describe("App", () => {
     // The operator confirms the phone on the computer.
     paired = true;
     daemon.push({ v: 1, type: "event", event: "pair.updated", data: { device_id: deviceId, state: "paired" } });
-    await settle(() => has("agentik"));
+    await settle(() => has("Open chats"));
     expect(container.textContent).toContain("secure session");
     expect(container.textContent).toContain("Codex 0.160.0");
 
-    await click("agentik");
-    await settle(() => has("Update Agentik on the computer"));
-    expect(container.textContent).toContain("Update Agentik on the computer");
+    await click("Open chats");
+    await settle(() => has("New chat"));
+    expect(container.textContent).not.toContain("Projects");
     await click("New chat");
     await settle(() => has("Version 0.160.0"));
     await type("Fix bug");

@@ -87,17 +87,11 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
         setState({ kind: "error", message: sentence(connection.message) });
         return;
       }
-      const projects = await api.listProjects(preferred.id);
-      if (cancelled) return;
-      if (!projects.ok) {
-        setState({ kind: "error", message: sentence(projects.error.message) });
-        return;
-      }
       const homeFolder = await api.browse(preferred.id);
       if (cancelled) return;
       const home: Project = { id: "", name: "Home", activeTasks: 0, ...(homeFolder.ok ? {path: homeFolder.value.path} : {}) };
-      const folders = [home, ...projects.value];
-      const project = folders.find((p) => p.id === last?.projectId) ?? home;
+      const folders = [home];
+      const project = home;
       setState({ kind: "ready", target: { computer: { ...preferred, name: connection.phase === "ready" ? connection.computerName : preferred.name }, projects: folders, project } });
     })();
     return () => {
@@ -139,7 +133,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
             </button>
           }
         >
-          <p>An agent works in a folder on your computer. Pair one and add a folder to start a conversation.</p>
+          <p>An agent works in a folder on your computer. Pair a computer to start a conversation.</p>
         </Empty>
       </Page>
     );

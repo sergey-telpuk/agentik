@@ -25,13 +25,13 @@ function harness() {
  return { api, disconnect, listProjects, emit: (state: ConnectionState) => onState(state) };
 }
 
-it("opens a new secure session before loading new-chat folders and releases it on exit", async () => {
+it("opens a new secure session before preparing a new chat without a project list and releases it on exit", async () => {
  const h = harness();
  await act(async () => { root.render(<StartChatScreen api={h.api} newRequestId={() => "r"} onStarted={vi.fn()} onComputers={vi.fn()} onBack={vi.fn()} />); });
  expect(h.api.connect).toHaveBeenCalled();
  expect(h.listProjects).not.toHaveBeenCalled();
  await act(async () => h.emit({ phase: "ready", computerName: "My computer" }));
- expect(h.listProjects).toHaveBeenCalledWith("pc");
+ expect(h.listProjects).not.toHaveBeenCalled();
  expect(container.querySelector("textarea")).not.toBeNull();
  expect(container.textContent).toContain("Home");
  expect(container.textContent).toContain("/Users/demo");

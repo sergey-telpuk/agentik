@@ -135,18 +135,18 @@ async function typePrompt(value: string): Promise<void> {
   });
 }
 
-async function openMainProject(scenario: ScenarioName, project = "Billing service"): Promise<void> {
+async function openChats(scenario: ScenarioName): Promise<void> {
   await render(scenario);
   await click("Work MacBook", 3000);
   expect(container.textContent).toContain("secure session");
-  await click(project, 100);
-  expect(heading()).toBe(project);
+  await click("Open chats", 3000);
+  expect(heading()).toBe("Chats");
 }
 
 describe("App flows on mock data", () => {
   it("opens a terminal from a chat and returns to the same conversation", async () => {
-    await openMainProject("happy", "Agentik");
-    await click("Add a health check endpoint to the relay", 100);
+    await openChats("happy");
+    await click("Add a health check endpoint to the relay", 3000);
     const messages = [...container.querySelectorAll(".bubble-user .bubble-text")].map(p => p.textContent);
     expect(messages.length).toBeGreaterThan(0);
     await click("Open terminal", 100);
@@ -154,7 +154,6 @@ describe("App flows on mock data", () => {
     expect(terminalInputs).toHaveLength(1);
     expect(terminalInputs[0]?.input.projectId).toBe("proj_agentik");
     expect(terminalInputs[0]?.computerId).toBeTruthy();
-    expect(container.textContent).toContain("Agentik");
     await click("Back", 100);
     expect(heading()).toBe("Chat");
     expect([...container.querySelectorAll(".bubble-user .bubble-text")].map(p => p.textContent)).toEqual(messages);
@@ -218,29 +217,30 @@ describe("App flows on mock data", () => {
     expect(container.textContent).not.toContain("Home Linux box");
   });
 
-  it("shows saved folders and all agents after connecting, without technical ids", async () => {
+  it("shows connection settings and agents without a project list", async () => {
     await render("happy");
     await click("Work MacBook");
     expect(container.textContent).toContain("connecting");
     expect(container.textContent).not.toContain("proj_agentik");
     await advance(3000);
     expect(container.textContent).not.toContain("proj_agentik");
-    expect(container.textContent).toContain("Saved folders");
+    expect(container.textContent).not.toContain("Saved folders");
+    expect(container.textContent).not.toContain("Projects");
+    expect(find("Open chats")).toBeDefined();
     expect(container.textContent).toContain("Claude Code");
     expect(container.textContent).toContain("Cursor Agent");
-    expect(container.textContent).toContain("Billing service");
+    expect(container.textContent).not.toContain("Billing service");
   });
 
   it("runs a new task, streams events and shows the result", async () => {
-    await openMainProject("happy");
-    expect(container.textContent).toContain("No tasks in this project yet");
-    await click("New chat", 100);
+    await openChats("happy");
+    await click("New chat", 3000);
     expect(find("Send").disabled).toBe(true);
     await typePrompt("Make the relay tests pass");
     await click("Send", 0);
     expect(heading()).toBe("Chat");
-    expect(container.textContent).toContain("You can close the app. Your agent keeps working on the computer.");
     await advance(3000);
+    expect(container.textContent).toContain("You can close the app. Your agent keeps working on the computer.");
     expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("running");
     expect(find("Stop response").disabled).toBe(false);
     expect(find("Send").disabled).toBe(true);
@@ -254,13 +254,12 @@ describe("App flows on mock data", () => {
   });
 
   it("shows a seeded conversation turn by turn and sends a follow-up into the same session", async () => {
-    await openMainProject("happy", "Agentik");
+    await openChats("happy");
     // One row per conversation, titled by its first message.
     expect(container.textContent).toContain("Add a health check endpoint to the relay");
-    expect(container.textContent).toContain("3 messages");
     expect(container.textContent).not.toContain("Now add a regression test for it");
 
-    await click("Add a health check endpoint to the relay", 100);
+    await click("Add a health check endpoint to the relay", 3000);
     expect(heading()).toBe("Chat");
     const prompts = [...container.querySelectorAll(".bubble-user .bubble-text")].map((p) => p.textContent);
     expect(prompts).toEqual([
@@ -296,8 +295,8 @@ describe("App flows on mock data", () => {
   });
 
   it("stops a task only after confirmation and shows cancelled when confirmed", async () => {
-    await openMainProject("happy");
-    await click("New chat", 100);
+    await openChats("happy");
+    await click("New chat", 3000);
     await typePrompt("Long job");
     await click("Send", 2500);
     await click("Stop response");
@@ -318,8 +317,8 @@ describe("App flows on mock data", () => {
   });
 
   it("opens the approval sheet with the exact operation and applies the decision to that request only", async () => {
-    await openMainProject("approval", "Agentik");
-    await click("Fix the failing protocol tests", 100);
+    await openChats("approval");
+    await click("Fix the failing protocol tests", 3000);
     const sheet = dialog();
     expect(sheet?.textContent).toContain("npm ci --no-audit --no-fund");
     expect(sheet?.textContent).toContain("working directory: project root");
@@ -340,8 +339,8 @@ describe("App flows on mock data", () => {
   });
 
   it("shows recovery_required with its explanation and no automatic retry", async () => {
-    await openMainProject("recovery");
-    await click("New chat", 100);
+    await openChats("recovery");
+    await click("New chat", 3000);
     await typePrompt("Regenerate vectors");
     await click("Send", 10_000);
     expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("recovery required");
@@ -364,7 +363,8 @@ describe("App flows on mock data", () => {
   });
 
   it("moves to the access ended screen when the computer revokes the phone", async () => {
-    await openMainProject("revoked");
+    await render("revoked");
+    await click("Work MacBook", 3000);
     await advance(8000);
     expect(heading()).toBe("Access ended");
     expect(container.textContent).toContain("Work MacBook ended access for this phone");
@@ -380,8 +380,8 @@ describe("App flows on mock data", () => {
   });
 
   it("does not allow starting a task when Codex is missing", async () => {
-    await openMainProject("codex_missing");
-    await click("New chat", 100);
+    await openChats("codex_missing");
+    await click("New chat", 3000);
     await typePrompt("Anything");
     expect(container.textContent).toContain("Not installed on Work MacBook");
     expect(find("Send").disabled).toBe(true);
