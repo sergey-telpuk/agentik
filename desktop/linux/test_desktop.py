@@ -99,6 +99,9 @@ class DesktopTests(unittest.TestCase):
         from gi.repository import Gdk
         self.window.show_connections([])
         wait_for(lambda: self.window.get_window() is not None)
+        frames = []
+        self.window.add_tick_callback(lambda *_: (frames.append(True) or len(frames) < 3))
+        wait_for(lambda: len(frames) == 3)
         screenshot = Gdk.pixbuf_get_from_window(self.window.get_window(), 0, 0, self.window.get_allocated_width(), self.window.get_allocated_height())
         screenshot.savev('/tmp/agentik-linux-desktop.png', 'png', [], [])
 
