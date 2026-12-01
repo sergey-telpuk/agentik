@@ -8,6 +8,7 @@
  * Everything from the computer is untrusted and shown as plain text.
  */
 
+import { RenameChat } from "./RenameChat";
 import { useEffect, useState } from "react";
 import { isFinalState } from "../api/taskState";
 import type { AgentikApi, Computer, ConversationSummary } from "../api/types";
@@ -306,6 +307,8 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
                     {running ? status.label : relativeTime(row.updatedAt, current)}
                   </span>
                 </button>
+                <RenameChat api={api} computerId={row.computerId} sessionId={row.sessionId} title={row.title}
+                  onSaved={title => setState(previous => previous.kind === "ready" ? { ...previous, rows: previous.rows.map(item => item.computerId === row.computerId && item.sessionId === row.sessionId ? { ...item, title } : item) } : previous)} />
                 <button
                   type="button"
                   className="chat-delete"

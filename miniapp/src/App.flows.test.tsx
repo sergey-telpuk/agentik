@@ -155,9 +155,26 @@ describe("App flows on mock data", () => {
     expect(terminalInputs[0]?.input.projectId).toBe("proj_agentik");
     expect(terminalInputs[0]?.computerId).toBeTruthy();
     await click("Back", 100);
-    expect(heading()).toBe("Chat");
+    expect(heading()).toBe("Add a health check endpoint to the relay");
     expect([...container.querySelectorAll(".bubble-user .bubble-text")].map(p => p.textContent)).toEqual(messages);
     expect(find("Open terminal")).toBeDefined();
+  });
+
+  it("renames a chat and keeps the name when reopened without changing messages", async () => {
+    await openChats("happy");
+    await click("Rename chat: Add a health check endpoint to the relay", 3000);
+    const input = dialog()?.querySelector("input");
+    if (!input) throw new Error("missing name field");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "My release chat");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click("Save", 100);
+    await click("My release chat", 3000);
+    expect(heading()).toBe("My release chat");
+    expect(container.querySelector(".bubble-user .bubble-text")?.textContent).toBe("Add a health check endpoint to the relay");
+    await click("Back", 3000);
+    expect(container.textContent).toContain("My release chat");
   });
 
   it("lists computers as icon rows with name and OPEN, without technical ids or status text", async () => {
@@ -260,7 +277,7 @@ describe("App flows on mock data", () => {
     expect(container.textContent).not.toContain("Now add a regression test for it");
 
     await click("Add a health check endpoint to the relay", 3000);
-    expect(heading()).toBe("Chat");
+    expect(heading()).toBe("Add a health check endpoint to the relay");
     const prompts = [...container.querySelectorAll(".bubble-user .bubble-text")].map((p) => p.textContent);
     expect(prompts).toEqual([
       "Add a health check endpoint to the relay",

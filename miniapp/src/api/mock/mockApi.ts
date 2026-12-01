@@ -363,6 +363,7 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
   const demo = new Map<string, ComputerRecord>();
   const pinned = new Map<string, ComputerRecord>();
   const sessions = new Map<string, Session>();
+  const titles = new Map<string, string>();
   const requests = new Map<string, { key: string; task: MockTask }>();
 
   const start = now();
@@ -709,7 +710,7 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
         .filter((t) => projectId === undefined || t.projectId === projectId)
         .map((t) => t.summary());
       const listing: ConversationListing = {
-        conversations: mergeConversations([], conversationsFromTasks(tasks)),
+        conversations: mergeConversations([], conversationsFromTasks(tasks)).map(row => ({ ...row, title: titles.get(`${computerId}:${row.sessionId}`) ?? row.title })),
         source: "computer",
         truncated: false,
         warning: null,
@@ -730,7 +731,7 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
         .sort((a, b) => a.createdAt - b.createdAt)
         .map((t) => t.summary());
       if (turns.length === 0) return fail("not_found", "No such conversation on this computer.");
-      const view: SessionView = { sessionId, projectId, turns, truncated: false };
+      const view: SessionView = { title: titles.get(`${computerId}:${sessionId}`) ?? "", sessionId, projectId, turns, truncated: false };
       return ok(view);
     },
 
@@ -742,6 +743,15 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
       }
       record.value.tasks.clear();
       record.value.projects = [];
+      return ok(null);
+    },
+
+    async renameSession(computerId, sessionId, title) {
+      const record = await session(computerId);
+      if (!record.ok) return record;
+      if (![...record.value.tasks.values()].some(t => t.sessionId === sessionId)) return fail("not_found", "Chat not found.");
+      if (!title.trim() || Array.from(title.trim()).length > 80) return fail("invalid", "Use 1–80 characters.");
+      titles.set(`${computerId}:${sessionId}`, title.trim());
       return ok(null);
     },
 

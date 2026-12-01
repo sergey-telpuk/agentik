@@ -136,4 +136,7 @@ var migrations = []migration{
 			`ALTER TABLE tasks ADD COLUMN model TEXT NOT NULL DEFAULT ''`,
 		},
 	},
+	{version: 3, name: "custom chat titles", stmts: []string{
+		`ALTER TABLE agent_sessions ADD COLUMN title TEXT NOT NULL DEFAULT ''`,
+	}},
 }

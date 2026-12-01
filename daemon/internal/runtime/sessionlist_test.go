@@ -177,7 +177,7 @@ func TestSessionListTruncatesAndBoundsTitles(t *testing.T) {
 			got.Sessions[0].SessionID, got.Sessions[49].SessionID)
 	}
 	for _, s := range got.Sessions {
-		if len(s.Title) > 250 || !strings.HasPrefix(s.Title, "я") {
+		if len(s.Title) > 350 || !strings.HasPrefix(s.Title, "я") {
 			t.Fatalf("title must be bounded and valid UTF-8, got %d bytes", len(s.Title))
 		}
 	}

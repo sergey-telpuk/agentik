@@ -415,6 +415,7 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
         const turns = new Map<string, TaskSummary>();
         for (const view of opened.tasks ?? []) turns.set(view.task_id, remember(computerId, view));
         return {
+          title: opened.title ?? "",
           sessionId: opened.session_id,
           projectId: opened.project_id,
           turns: [...turns.values()].sort((a, b) => a.createdAt - b.createdAt),
@@ -432,6 +433,13 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
             lastSeq.delete(taskId);
           }
         }
+        return null;
+      });
+    },
+
+    async renameSession(computerId, sessionId, title) {
+      return call(computerId, async (rpc): Promise<null> => {
+        await rpc.renameSession(sessionId, title);
         return null;
       });
     },

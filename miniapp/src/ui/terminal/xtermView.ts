@@ -9,7 +9,7 @@ export function mountXterm(container: HTMLElement): TerminalView {
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
     fontSize: 14,
     scrollback: 5000,
-    theme: { background: "#1e1e1e", foreground: "#e6e6e6" },
+    theme: { background: "#211a13", foreground: "#fff0d4", cursor: "#ff9a24", selectionBackground: "#705638" },
     // Output is untrusted: OSC 8 hyperlinks must not navigate the Mini App.
     linkHandler: { activate: () => undefined },
   });

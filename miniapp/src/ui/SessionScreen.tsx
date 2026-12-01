@@ -13,6 +13,7 @@ import { ApprovalSheet } from "./ApprovalSheet";
 import { sentence } from "./format";
 import { ConfirmDialog, Notice, Page, SkeletonList, useBusy } from "./kit";
 import { ModelSelect, knownModel } from "./ModelSelect";
+import { RenameChat } from "./RenameChat";
 import { Turn } from "./Turn";
 
 interface Props {
@@ -70,6 +71,7 @@ export function SessionScreen({
   onBack,
   onOpenTerminal,
 }: Props) {
+  const [chatTitle, setChatTitle] = useState("");
   const [turns, setTurns] = useState<readonly TaskSummary[] | null>(initialTurn === null ? null : [initialTurn]);
   // The freshest state of every turn, from the stream or from a stop request.
   const [latest, setLatest] = useState<Readonly<Record<string, TaskSummary>>>({});
@@ -100,6 +102,7 @@ export function SessionScreen({
       if (cancelled) return;
       if (result.ok) {
         setTurns((previous) => mergeTurns(result.value.turns, previous ?? []));
+        setChatTitle(result.value.title || result.value.turns[0]?.prompt || "Chat");
         setTruncated(result.value.truncated);
         setLoadError(null);
       } else {
@@ -277,7 +280,7 @@ export function SessionScreen({
   );
 
   return (
-    <Page title="Chat" subtitle={projectName} onBack={onBack} footer={footer} actions={onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={onOpenTerminal} aria-label="Open terminal">Open terminal</button>}>
+    <Page title={chatTitle || "Chat"} subtitle={projectName} onBack={onBack} footer={footer} actions={<><RenameChat api={api} computerId={computerId} sessionId={sessionId} title={chatTitle} onSaved={setChatTitle} />{onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={onOpenTerminal} aria-label="Open terminal">Open terminal</button>}</>}>
       {loadError !== null && (
         <Notice tone="bad" alert title={turns === null ? "Could not load the chat" : "Could not refresh the chat"}>
           <p>{loadError}</p>

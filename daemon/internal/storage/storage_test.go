@@ -294,7 +294,8 @@ func TestModelColumnUpgradeKeepsExistingTasks(t *testing.T) {
 	seedTaskPrerequisites(t, db)
 	for _, stmt := range []string{
 		`ALTER TABLE tasks DROP COLUMN model`,
-		`DELETE FROM schema_migrations WHERE version = 2`,
+		`ALTER TABLE agent_sessions DROP COLUMN title`,
+		`DELETE FROM schema_migrations WHERE version >= 2`,
 		`INSERT INTO tasks (id, session_id, client_id, prompt, state, created_at, updated_at)
 		 VALUES ('old', 's1', 1, 'before models', 'succeeded', 1, 1)`,
 	} {

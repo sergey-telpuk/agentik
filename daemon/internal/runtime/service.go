@@ -49,7 +49,7 @@ const (
 	// maxBrowseEntries keeps one directory listing inside a relay frame.
 	maxBrowseEntries     = 200
 	maxSessionListBytes  = 24 * 1024
-	maxSessionTitleBytes = 200
+	maxSessionTitleBytes = 320
 )
 
 // EventSink pushes asynchronous inner JSON events (such as session.event or
@@ -387,7 +387,7 @@ func (s *Service) HandleMessage(ctx context.Context, sess *secure.ManagedSession
 
 	// Keep folder/session changes atomic with clearing the database and catalogue.
 	switch req.Method {
-	case "project.list", "project.add", "project.remove", "session.list", "session.open", "session.delete", "task.start":
+	case "project.list", "project.add", "project.remove", "session.list", "session.open", "session.delete", "session.rename", "task.start":
 		s.maintenanceMu.RLock()
 		defer s.maintenanceMu.RUnlock()
 	}
@@ -409,6 +409,8 @@ func (s *Service) HandleMessage(ctx context.Context, sess *secure.ManagedSession
 		s.handleSessionOpen(ctx, sess, req)
 	case "history.clear":
 		s.handleHistoryClear(ctx, sess, req)
+	case "session.rename":
+		s.handleSessionRename(ctx, sess, req)
 	case "session.delete":
 		s.handleSessionDelete(ctx, sess, req)
 	case "task.start":
@@ -791,6 +793,38 @@ func (s *Service) handleAgentList(ctx context.Context, sess *secure.ManagedSessi
 	s.sendResult(ctx, sess, req.RequestID, AgentListResult{Agents: s.catalog.List(ctx)})
 }
 
+// handleSessionRename stores a display name without modifying prompts or agent context.
+func (s *Service) handleSessionRename(ctx context.Context, sess *secure.ManagedSession, req InboundRequest) {
+	var params struct {
+		SessionID string `json:"session_id"`
+		Title     string `json:"title"`
+	}
+	if err := decodeStrictParams(req.Params, &params); err != nil {
+		s.sendError(ctx, sess, req.RequestID, "bad_request", err.Error())
+		return
+	}
+	params.Title = strings.TrimSpace(params.Title)
+	if params.SessionID == "" || params.Title == "" || len([]rune(params.Title)) > 80 || strings.ContainsAny(params.Title, "\r\n\t") {
+		s.sendError(ctx, sess, req.RequestID, "bad_request", "Use a single-line chat name of 1–80 characters")
+		return
+	}
+	result, err := s.db.SQL().ExecContext(ctx, `UPDATE agent_sessions SET title = ? WHERE id = ? AND closed_at IS NULL`, params.Title, params.SessionID)
+	if err != nil {
+		s.sendError(ctx, sess, req.RequestID, "internal", "failed to rename chat")
+		return
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		s.sendError(ctx, sess, req.RequestID, "internal", "failed to rename chat")
+		return
+	}
+	if n == 0 {
+		s.sendError(ctx, sess, req.RequestID, "not_found", "chat not found")
+		return
+	}
+	s.sendResult(ctx, sess, req.RequestID, map[string]string{"session_id": params.SessionID, "title": params.Title})
+}
+
 // handleSessionDelete removes one conversation and everything recorded for it.
 // The deletion is permanent: there is no archived state to restore from.
 func (s *Service) handleSessionDelete(ctx context.Context, sess *secure.ManagedSession, req InboundRequest) {
@@ -891,7 +925,7 @@ func (s *Service) handleSessionList(ctx context.Context, sess *secure.ManagedSes
 	// first; one extra row is read to detect truncation.
 	query := `SELECT s.id, s.project_id, s.adapter, COALESCE(s.agent_thread_id, ''), s.created_at,
 	          (SELECT MAX(t.updated_at) FROM tasks t WHERE t.session_id = s.id),
-	          (SELECT t.prompt FROM tasks t WHERE t.session_id = s.id ORDER BY t.created_at ASC, t.rowid ASC LIMIT 1),
+	          COALESCE(NULLIF(s.title, ''), (SELECT t.prompt FROM tasks t WHERE t.session_id = s.id ORDER BY t.created_at ASC, t.rowid ASC LIMIT 1)),
 	          (SELECT t.state FROM tasks t WHERE t.session_id = s.id ORDER BY t.created_at DESC, t.rowid DESC LIMIT 1),
 	          (SELECT COUNT(*) FROM tasks t WHERE t.session_id = s.id)
 	          FROM agent_sessions s
@@ -1004,13 +1038,13 @@ func (s *Service) handleSessionOpen(ctx context.Context, sess *secure.ManagedSes
 	}
 
 	if params.SessionID != "" {
-		var pid, adp string
+		var pid, adp, title string
 		var lastSeq int64
 		err := s.db.SQL().QueryRowContext(ctx,
-			`SELECT s.project_id, s.adapter, COALESCE((SELECT MAX(e.seq) FROM events e WHERE e.session_id = s.id), 0)
+			`SELECT s.project_id, s.adapter, s.title, COALESCE((SELECT MAX(e.seq) FROM events e WHERE e.session_id = s.id), 0)
 			 FROM agent_sessions s WHERE s.id = ? AND s.closed_at IS NULL`,
 			params.SessionID,
-		).Scan(&pid, &adp, &lastSeq)
+		).Scan(&pid, &adp, &title, &lastSeq)
 		if errors.Is(err, sql.ErrNoRows) {
 			s.sendError(ctx, sess, req.RequestID, "not_found", "session not found")
 			return
@@ -1030,6 +1064,7 @@ func (s *Service) handleSessionOpen(ctx context.Context, sess *secure.ManagedSes
 		}
 		s.sendResult(ctx, sess, req.RequestID, SessionOpenResult{
 			SessionID:      params.SessionID,
+			Title:          title,
 			ProjectID:      pid,
 			Agent:          adp,
 			LastSeq:        lastSeq,
@@ -1067,6 +1102,7 @@ func (s *Service) handleSessionOpen(ctx context.Context, sess *secure.ManagedSes
 // session, oldest first, so a client can render the conversation after a
 // reconnect without knowing task ids in advance.
 type SessionOpenResult struct {
+	Title     string `json:"title"`
 	SessionID string `json:"session_id"`
 	ProjectID string `json:"project_id"`
 	Agent     string `json:"agent"`

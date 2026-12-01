@@ -251,6 +251,7 @@ export interface StartTaskInput {
  * its prompt, the agent's reply is its outcome.
  */
 export interface SessionView {
+  readonly title?: string;
   readonly sessionId: string;
   readonly projectId: string;
   /** Turns in the order they were sent, oldest first. */
@@ -406,6 +407,7 @@ export interface AgentikApi {
    * working in it.
    */
   clearHistory(computerId: string): Promise<ApiResult<null>>;
+  renameSession(computerId: string, sessionId: string, title: string): Promise<ApiResult<null>>;
   deleteSession(computerId: string, projectId: string, sessionId: string): Promise<ApiResult<null>>;
   startTask(computerId: string, input: StartTaskInput): Promise<ApiResult<TaskSummary>>;
   /**

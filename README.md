@@ -28,6 +28,8 @@ CI tests the GTK window under Xvfb with a disposable daemon, including pairing d
 
 The main navigation is organized around chats, not projects. A chat belongs to one computer, agent, and working folder. Models offered by that agent can be changed for the next message, including while a reply is running. Changing the picker does not change an already running reply. To use another agent, create another chat.
 
+Use the pencil button in the chat list or chat header to rename a conversation. Names are saved on the computer, separately from messages, and survive reconnects.
+
 Open terminal from a chat to start a shell in its working folder. The terminal includes special keys, clipboard controls, font sizing, and a command input. Tap the full-screen button beside the title to expand it without restarting the shell. Compatible Telegram clients also hide their surrounding chrome; other clients use the available window area.
 
 Leaving the terminal screen, losing the connection, stopping the desktop app, or reaching the inactivity timeout ends the shell. Terminal sessions do not support later reattachment. Commands run with the computer user's permissions.
