@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { createMockApi } from "./api/mock/mockApi";
 import type { ScenarioName } from "./api/mock/scenarios";
-import type { StartTaskInput } from "./api/types";
+import type { OpenTerminalInput, StartTaskInput } from "./api/types";
 import { NOW_MS } from "./pairing/testing";
 import type { AppServices } from "./services";
 import { MemoryBackend } from "./storage/fakes";
@@ -12,6 +12,13 @@ import { PinnedDeviceStore } from "./storage/pinnedDevices";
 import { noTelegramRuntime } from "./telegram/runtime";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+vi.mock("./ui/terminal/view", () => ({
+  createXtermView: async () => ({
+    write: vi.fn(), onData: () => () => undefined,
+    fit: () => ({ cols: 80, rows: 24 }), focus: vi.fn(), dispose: vi.fn(),
+  }),
+}));
 
 let container: HTMLElement;
 let root: Root;
@@ -32,9 +39,11 @@ afterEach(() => {
 
 /** Every `startTask` input the app sent, in order. */
 let startInputs: StartTaskInput[] = [];
+let terminalInputs: { computerId: string; input: OpenTerminalInput }[] = [];
 
 function services(scenario: ScenarioName): AppServices {
   startInputs = [];
+  terminalInputs = [];
   return {
     runtime: noTelegramRuntime,
     openStore: () => PinnedDeviceStore.open({ secure: new MemoryBackend(), device: null }),
@@ -50,6 +59,10 @@ function services(scenario: ScenarioName): AppServices {
       });
       return {
         ...api,
+        openTerminal: (computerId, input) => {
+          terminalInputs.push({ computerId, input });
+          return api.openTerminal(computerId, input);
+        },
         startTask: (computerId, input) => {
           startInputs.push(input);
           return api.startTask(computerId, input);
@@ -131,6 +144,23 @@ async function openMainProject(scenario: ScenarioName, project = "Billing servic
 }
 
 describe("App flows on mock data", () => {
+  it("opens a terminal from a chat and returns to the same conversation", async () => {
+    await openMainProject("happy", "Agentik");
+    await click("Add a health check endpoint to the relay", 100);
+    const messages = [...container.querySelectorAll(".bubble-user .bubble-text")].map(p => p.textContent);
+    expect(messages.length).toBeGreaterThan(0);
+    await click("Open terminal", 100);
+    expect(heading()).toBe("Terminal");
+    expect(terminalInputs).toHaveLength(1);
+    expect(terminalInputs[0]?.input.projectId).toBe("proj_agentik");
+    expect(terminalInputs[0]?.computerId).toBeTruthy();
+    expect(container.textContent).toContain("Agentik");
+    await click("Back", 100);
+    expect(heading()).toBe("Chat");
+    expect([...container.querySelectorAll(".bubble-user .bubble-text")].map(p => p.textContent)).toEqual(messages);
+    expect(find("Open terminal")).toBeDefined();
+  });
+
   it("lists computers as icon rows with name, id and OPEN, and no status text", async () => {
     await render("happy");
     const rows = [...container.querySelectorAll("li.computer-row")];
@@ -201,22 +231,22 @@ describe("App flows on mock data", () => {
   it("runs a new task, streams events and shows the result", async () => {
     await openMainProject("happy");
     expect(container.textContent).toContain("No tasks in this project yet");
-    await click("New task", 100);
-    expect(find("Start task").disabled).toBe(true);
+    await click("New chat", 100);
+    expect(find("Send message").disabled).toBe(true);
     await typePrompt("Make the relay tests pass");
-    await click("Start task", 0);
-    expect(heading()).toBe("Conversation");
-    expect(container.textContent).toContain("Closing the app does not cancel the task");
+    await click("Send message", 0);
+    expect(heading()).toBe("Chat");
+    expect(container.textContent).toContain("You can close the app. Your agent keeps working on the computer.");
     await advance(3000);
     expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("running");
-    expect(find("Stop task").disabled).toBe(false);
+    expect(find("Stop response").disabled).toBe(false);
     expect(find("Send").disabled).toBe(true);
     await advance(20_000);
     // The chip is only for a turn that runs or ended otherwise; a reply that succeeded has none.
     expect(container.querySelector(".bubble-agent .chip")).toBeNull();
     expect(container.textContent).toContain("Added a /healthz route");
     expect(container.textContent).toContain("relay/src/index.ts");
-    expect(container.textContent).not.toContain("Closing the app does not cancel the task");
+    expect(container.textContent).not.toContain("You can close the app. Your agent keeps working on the computer.");
     expect(find("Copy")).toBeDefined();
   });
 
@@ -228,7 +258,7 @@ describe("App flows on mock data", () => {
     expect(container.textContent).not.toContain("Now add a regression test for it");
 
     await click("Add a health check endpoint to the relay", 100);
-    expect(heading()).toBe("Conversation");
+    expect(heading()).toBe("Chat");
     const prompts = [...container.querySelectorAll(".bubble-user .bubble-text")].map((p) => p.textContent);
     expect(prompts).toEqual([
       "Add a health check endpoint to the relay",
@@ -264,15 +294,15 @@ describe("App flows on mock data", () => {
 
   it("stops a task only after confirmation and shows cancelled when confirmed", async () => {
     await openMainProject("happy");
-    await click("New task", 100);
+    await click("New chat", 100);
     await typePrompt("Long job");
-    await click("Start task", 2500);
-    await click("Stop task");
+    await click("Send message", 2500);
+    await click("Stop response");
     expect(dialog()?.textContent).toContain("Stop this task?");
     await click("Keep running");
     expect(dialog()).toBeNull();
-    await click("Stop task");
-    const confirm = [...(dialog()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Stop task");
+    await click("Stop response");
+    const confirm = [...(dialog()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Stop response");
     await act(async () => confirm?.click());
     await advance(0);
     expect(container.textContent).toContain("Stopping… waiting for the computer");
@@ -308,9 +338,9 @@ describe("App flows on mock data", () => {
 
   it("shows recovery_required with its explanation and no automatic retry", async () => {
     await openMainProject("recovery");
-    await click("New task", 100);
+    await click("New chat", 100);
     await typePrompt("Regenerate vectors");
-    await click("Start task", 10_000);
+    await click("Send message", 10_000);
     expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("recovery required");
     expect(container.textContent).toContain("The outcome is unknown");
     expect(container.textContent).toContain("never restarts such a task automatically");
@@ -348,10 +378,10 @@ describe("App flows on mock data", () => {
 
   it("does not allow starting a task when Codex is missing", async () => {
     await openMainProject("codex_missing");
-    await click("New task", 100);
+    await click("New chat", 100);
     await typePrompt("Anything");
     expect(container.textContent).toContain("Not installed on Work MacBook");
-    expect(find("Start task").disabled).toBe(true);
+    expect(find("Send message").disabled).toBe(true);
   });
 
   it("opens Settings from a computer screen and returns home after clearing local data", async () => {
@@ -364,7 +394,7 @@ describe("App flows on mock data", () => {
     await click("Clear data", 10);
     expect(container.textContent).toContain("Local pinned data cleared.");
     await click("Back", 10);
-    expect(heading()).toBe("Agentik");
+    expect(heading()).toBe("Chats");
     expect(container.textContent).toContain("No computer paired yet.");
   });
 

@@ -34,7 +34,7 @@ export function NewTaskScreen({
 }: Props) {
   const [prompt, setPrompt] = useState(initialPrompt);
   const [agents, setAgents] = useState<Agent[] | null>(null);
-  const [agent, setAgent] = useState<AgentId>("codex");
+  const [agent, setAgent] = useState<AgentId>("");
   // Empty means the agent's own default model.
   const [model, setModel] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +91,7 @@ export function NewTaskScreen({
 
   return (
     <Page
-      title="New task"
+      title="New chat"
       subtitle={projectName}
       onBack={onBack}
       footer={
@@ -102,22 +102,22 @@ export function NewTaskScreen({
           aria-busy={busy}
           onClick={() => void run(submit)}
         >
-          {busy ? "Starting…" : "Start task"}
+          {busy ? "Connecting…" : "Send message"}
         </button>
       }
     >
       <form
-        className="form"
+        className="form chat-create"
         onSubmit={(e) => {
           e.preventDefault();
           if (canSubmit) void run(submit);
         }}
       >
         <div className="field">
-          <label htmlFor={promptId}>What should the agent do?</label>
+          <label htmlFor={promptId}>Message</label>
           <textarea
             id={promptId}
-            rows={6}
+            rows={4}
             value={prompt}
             onChange={(e) => {
               setPrompt(e.target.value);
@@ -133,9 +133,9 @@ export function NewTaskScreen({
           </p>
         </div>
 
-        {projects !== undefined && projects.length > 1 && onProject !== undefined && (
+        {projects !== undefined && projects.length > 0 && onProject !== undefined && (
           <div className="field">
-            <label htmlFor={projectPickerId}>Folder</label>
+            <label htmlFor={projectPickerId}>Folder <span className="hint">· optional</span></label>
             <select
               id={projectPickerId}
               className="select"
@@ -154,16 +154,7 @@ export function NewTaskScreen({
 
         {agents === null && error === null && <SkeletonList rows={1} label="Loading agents" />}
 
-        {/* With one usable agent there is no choice to make, so naming it is
-            enough. The others are only worth listing when picking matters. */}
-        {available.length === 1 && selected !== undefined && (
-          <p className="hint">
-            {selected.name} on {computerName}
-            {unavailable.length > 0 && ` · ${unavailable.length} other agent${unavailable.length === 1 ? "" : "s"} found but not supported yet`}
-          </p>
-        )}
-
-        {available.length > 1 && (
+        {agents !== null && agents.length > 0 && (
           <fieldset className="field">
             <legend>Agent</legend>
             {agents?.map((a) => (
@@ -223,18 +214,12 @@ export function NewTaskScreen({
           </Notice>
         )}
 
-        {agents !== null && !agents.some((a) => a.status === "available") && (
-          <Notice tone="warn" title="No agent is ready">
-            <p>Install a supported agent on the computer and sign in there, then come back.</p>
-          </Notice>
-        )}
-
         <p className="hint">
-          {`Runs on ${computerName} in project “${projectName}” with your user permissions on that computer. Sensitive operations ask for approval on this phone.`}
+          {`Runs on ${computerName}${projectId === "" ? " in your home directory" : ` in ${projectName}`}. You approve sensitive operations here.`}
         </p>
 
         {error !== null && (
-          <Notice tone="bad" alert title="The task was not started">
+          <Notice tone="bad" alert title="Message was not sent">
             <p>{error}</p>
           </Notice>
         )}

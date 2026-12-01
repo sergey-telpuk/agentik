@@ -93,7 +93,7 @@ export const TimelineEvent = memo(function TimelineEvent({ event }: { event: Tas
 
 export function Timeline({ events }: { events: readonly TaskEvent[] }) {
   return (
-    <ol className="timeline" aria-label="Task events">
+    <ol className="timeline" aria-label="Activity">
       {events.map((e) => (
         <TimelineEvent key={e.seq} event={e} />
       ))}

@@ -41,6 +41,7 @@ func TestUnpairedPhoneConnectsThroughTURN(t *testing.T) {
 	d := newDaemonSide(t, relay, ICEConfig{}, 10*time.Second)
 	provider := &RelayTURN{}
 	d.acc.cfg.TURNProvider = provider
+	d.acc.cfg.ICETransportPolicy = pion.ICETransportPolicyRelay
 	provider.Store(ice.Servers("agentik"), time.Hour)
 	phone := startPhone(t, d, pion.ICETransportPolicyRelay)
 	if err := phone.waitOpen(10 * time.Second); err != nil {
@@ -51,6 +52,16 @@ func TestUnpairedPhoneConnectsThroughTURN(t *testing.T) {
 		t.Fatalf("expected relayed candidate, got %v, %v", pair, err)
 	}
 	waitFor(t, "daemon channel", time.Second, func() bool { return d.acc.Connected(testConnID) })
+	d.acc.mu.Lock()
+	peer := d.acc.peers[testConnID]
+	d.acc.mu.Unlock()
+	peer.mu.Lock()
+	daemonPC := peer.pc
+	peer.mu.Unlock()
+	daemonPair, err := daemonPC.SCTP().Transport().ICETransport().GetSelectedCandidatePair()
+	if err != nil || daemonPair == nil || daemonPair.Local.Typ != pion.ICECandidateTypeRelay {
+		t.Fatalf("daemon did not use TURN: %v, %v", daemonPair, err)
+	}
 	session, err := runNoise(phone, newPhoneKey(t), d.id.NoisePublicKey(), bindingFor(t, d, phone))
 	if err != nil {
 		t.Fatal(err)
@@ -178,4 +189,28 @@ func TestHostedRelayTURNAllocation(t *testing.T) {
 			}
 		})
 	}
+	t.Run("encrypted-rpc-over-hosted-turn", func(t *testing.T) {
+		provider := &RelayTURN{}
+		var ice []ICEServer
+		for _, server := range servers {
+			ice = append(ice, ICEServer{URLs: server.URLs, Username: server.Username, Credential: server.Credential})
+		}
+		provider.Store(ice, time.Hour)
+		d.acc.cfg.TURNProvider = provider
+		d.acc.cfg.ICETransportPolicy = pion.ICETransportPolicyRelay
+		d.acc.api = pion.NewAPI()
+		phone := startPhoneUsingAPI(t, d, pion.NewAPI(), pion.ICETransportPolicyRelay)
+		if err := phone.waitOpen(15 * time.Second); err != nil {
+			t.Fatalf("hosted TURN data channel failed: %v\n%s", err, d.events)
+		}
+		waitFor(t, "daemon channel", time.Second, func() bool { return d.acc.Connected(testConnID) })
+		session, err := runNoise(phone, newPhoneKey(t), d.id.NoisePublicKey(), bindingFor(t, d, phone))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response := rpc(t, phone, session, "device.info"); !response.OK {
+			t.Fatalf("hosted TURN RPC failed: %+v", response.Error)
+		}
+	})
+
 }

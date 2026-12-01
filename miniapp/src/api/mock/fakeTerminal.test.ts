@@ -19,6 +19,17 @@ function terminals() {
 }
 
 describe("mock terminal", () => {
+  it("opens in home without a selected folder", async () => {
+    const api = terminals();
+    const opened = await api.openTerminal("c1", { projectId: "", cols: 80, rows: 24 });
+    if (!opened.ok) throw new Error(opened.error.message);
+    let out = "";
+    api.streamTerminal("c1", opened.value.sessionId, { onOutput: d => { out += dec.decode(d); }, onClosed: () => undefined });
+    await api.sendTerminalInput("c1", opened.value.sessionId, enc.encode("pwd\r"));
+    expect(out).toContain("/Users/demo\r\n");
+    await api.closeTerminal("c1", opened.value.sessionId);
+  });
+
   it("shows a prompt, echoes typed input, answers a command, and ends on exit", async () => {
     const api = terminals();
     const opened = await api.openTerminal("c1", { projectId: "proj-1", cols: 80, rows: 24 });

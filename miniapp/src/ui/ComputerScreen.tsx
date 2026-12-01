@@ -116,7 +116,7 @@ export function ComputerScreen({ api, computer, connection, onRetry, onForget, o
           )}
           {loaded.kind === "ready" && codex !== undefined && codex.status !== "available" && (
             <Notice tone="warn" title={codex.status === "not_installed" ? "Codex is not installed" : "Codex is not signed in"}>
-              <p>Install Codex on the computer and sign in there. New tasks cannot start until then.</p>
+              <p>Install Codex on the computer and sign in there. New chats cannot start until then.</p>
             </Notice>
           )}
           {loaded.kind === "ready" && loaded.projects.length === 0 && (

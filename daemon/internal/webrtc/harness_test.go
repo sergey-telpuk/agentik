@@ -365,6 +365,10 @@ func (o *rtcOfferer) waitOpen(d time.Duration) error {
 // startPhone attaches a phone to the daemon side through the relay and opens
 // its DataChannel offer. It returns once the offer is sent.
 func startPhone(t *testing.T, d *daemonSide, policy ...pion.ICETransportPolicy) *rtcOfferer {
+	return startPhoneUsingAPI(t, d, newTestAPI(), policy...)
+}
+
+func startPhoneUsingAPI(t *testing.T, d *daemonSide, api *pion.API, policy ...pion.ICETransportPolicy) *rtcOfferer {
 	t.Helper()
 	servers := make(chan ICEServersMessage, 1)
 	var offerer *rtcOfferer
@@ -401,7 +405,7 @@ func startPhone(t *testing.T, d *daemonSide, policy ...pion.ICETransportPolicy) 
 	// Hold the lock across creation so an early answer waits for the
 	// assignment instead of being dropped.
 	mu.Lock()
-	o := newOfferer(t, newTestAPI(), ps, d.relay.phoneSend, policy...)
+	o := newOfferer(t, api, ps, d.relay.phoneSend, policy...)
 	offerer = o
 	mu.Unlock()
 	return o

@@ -756,7 +756,7 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
     async startTask(computerId, input: StartTaskInput) {
       const record = await session(computerId);
       if (!record.ok) return record;
-      const project = record.value.projects.find((p) => p.id === input.projectId);
+      const project = input.projectId === "" ? { id: "", name: "Home", activeTasks: 0 } : record.value.projects.find((p) => p.id === input.projectId);
       if (project === undefined) return fail("not_found", "This project is not available to this phone.");
       const prompt = input.prompt.trim();
       if (prompt === "") return fail("invalid", "Describe the task first.");

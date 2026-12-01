@@ -19,6 +19,7 @@ function harness() {
   listComputers: async () => ({ ok: true, value: [{ id: "pc", name: "My computer", status: "online" }] }),
   connect: vi.fn((_id: string, callback: typeof onState) => { onState = callback; return disconnect; }),
   listProjects,
+  listAgents: async () => ({ ok: true, value: [] }),
  } as unknown as AgentikApi;
  return { api, disconnect, listProjects, emit: (state: ConnectionState) => onState(state) };
 }
@@ -30,7 +31,8 @@ it("opens a new secure session before loading new-chat folders and releases it o
  expect(h.listProjects).not.toHaveBeenCalled();
  await act(async () => h.emit({ phase: "ready", computerName: "My computer" }));
  expect(h.listProjects).toHaveBeenCalledWith("pc");
- expect(container.textContent).toContain("Nothing to write to yet.");
+ expect(container.querySelector("textarea")).not.toBeNull();
+ expect(container.textContent).toContain("Home");
  await act(async () => root.render(null));
  expect(h.disconnect).toHaveBeenCalledOnce();
 });
@@ -40,6 +42,6 @@ it("reports failed mobile connections on the home screen instead of spinning for
  await act(async () => root.render(<ChatsScreen api={h.api} now={() => Date.now()} onOpen={vi.fn()} onNew={vi.fn()} onSettings={vi.fn()} onComputers={vi.fn()} />));
  await act(async () => h.emit({ phase: "failed", reason: "ice_failed", message: "TURN is unreachable.", retryable: true }));
  expect(container.textContent).toContain("TURN is unreachable.");
- expect(container.querySelector('[aria-label="Loading conversations"]')).toBeNull();
+ expect(container.querySelector('[aria-label="Loading chats"]')).toBeNull();
  expect(container.textContent).toContain("Open computers");
 });

@@ -320,10 +320,10 @@ describe("App", () => {
     await click("agentik");
     await settle(() => has("No tasks started from this phone yet"));
     expect(container.textContent).toContain("cannot list earlier conversations yet");
-    await click("New task");
+    await click("New chat");
     await settle(() => has("Version 0.160.0"));
     await type("Fix bug");
-    await click("Start task");
+    await click("Send message");
     await settle(() => has("Closing the app does not cancel the task"));
     await settle(() => container.querySelector(".chip-label")?.textContent === "running");
     expect(container.querySelector(".chip-label")?.textContent).toBe("running");
@@ -341,9 +341,9 @@ describe("App", () => {
     await settle(() => has("Looking at the failing test"));
     expect(container.textContent).toContain("Looking at the failing test");
 
-    await click("Stop task");
+    await click("Stop response");
     const confirm = [...(container.querySelector('[role="dialog"]')?.querySelectorAll("button") ?? [])].find(
-      (b) => b.textContent === "Stop task",
+      (b) => b.textContent === "Stop response",
     );
     await act(async () => confirm?.click());
     await settle(() => container.querySelector(".chip-label")?.textContent === "stop requested");

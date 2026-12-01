@@ -58,6 +58,8 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
   const [tick, setTick] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
   const [deleting, runDelete] = useBusy();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const [deletingRow, setDeletingRow] = useState<Row | null>(null);
   const current = useNow(30_000, now);
 
@@ -175,6 +177,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
     const row = pendingDelete;
     if (row === null) return;
     setPendingDelete(null);
+    setDeleteError(null);
     setDeletingRow(row);
     try {
       const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -189,7 +192,9 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
         } : s));
         return;
       }
-      setState((s) => (s.kind === "ready" ? { ...s, warning: sentence(result.error.message) } : s));
+      setDeleteError(sentence(result.error.message));
+    } catch {
+      setDeleteError("Could not delete the chat. Check the connection and try again.");
     } finally {
       setDeletingRow(null);
     }
@@ -197,7 +202,9 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
 
   return (
     <Page
-      title="Agentik"
+      title="Chats"
+      subtitle={readyIds.length > 0 ? `${readyIds.length} computer${readyIds.length === 1 ? "" : "s"} connected` : "Your agents, wherever you are"}
+      footer={<button type="button" className="button button-primary button-block" onClick={computers?.length ? onNew : onComputers}>New chat <span aria-hidden="true">＋</span></button>}
       actions={
         <>
         <button type="button" className="icon-button" onClick={onComputers} aria-label="Computers">
@@ -221,7 +228,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
         </>
       }
     >
-      {effective.kind === "loading" && <SkeletonList rows={4} label="Loading conversations" />}
+      {effective.kind === "loading" && <SkeletonList rows={4} label="Loading chats" />}
 
       {effective.kind === "error" && (
         <Notice tone="bad" alert title="Could not load conversations">
@@ -250,14 +257,16 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
       )}
 
       {effective.kind === "ready" && rows.length === 0 && computers !== null && computers.length > 0 && (
-        <Empty title="No conversations yet.">
-          <p>Tap + and tell the agent what to do. It keeps working if you close the app.</p>
+        <Empty title="Start your first chat.">
+          <p>Choose an agent, pick a model, and send a message.</p>
         </Empty>
       )}
 
+      {deleteError !== null && <Notice tone="bad" alert title="Chat was not deleted"><p>{deleteError}</p><button className="button button-ghost" type="button" onClick={() => setDeleteError(null)}>Dismiss</button></Notice>}
+      {rows.length > 0 && <label className="chat-search"><span className="visually-hidden">Search chats</span><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search chats" /></label>}
       {rows.length > 0 && (
         <ul className="chat-list">
-          {rows.map((row) => {
+          {rows.filter((row) => row.title.toLowerCase().includes(search.toLowerCase())).map((row) => {
             const status = taskStatus(row.latestState);
             const waiting = row.latestState === "awaiting_approval";
             const running = !isFinalState(row.latestState);
@@ -283,7 +292,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
                   className="chat-delete"
                   disabled={deleting}
                   onClick={() => setPendingDelete(row)}
-                  aria-label={`Delete conversation: ${row.title}`}
+                  aria-label={`Delete chat: ${row.title}`}
                 >
                   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                     <path
@@ -302,17 +311,9 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
         </ul>
       )}
 
-      {computers !== null && computers.length > 0 && (
-      <button type="button" className="fab" onClick={onNew} aria-label="New conversation">
-        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-          <path d="M12 5.5v13M5.5 12h13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
-      </button>
-      )}
-
       {pendingDelete !== null && (
         <ConfirmDialog
-          title="Delete this conversation?"
+          title="Delete this chat?"
           confirmLabel="Delete"
           destructive
           busy={deleting}

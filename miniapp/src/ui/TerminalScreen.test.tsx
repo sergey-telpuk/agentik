@@ -197,7 +197,7 @@ describe("TerminalScreen", () => {
 });
 
 describe("ProjectScreen terminal entry", () => {
-  it("offers a Terminal button next to New task", async () => {
+  it("offers a Terminal button next to New chat", async () => {
     const listing: ConversationListing = { conversations: [], source: "computer", truncated: false, warning: null };
     const api = {
       backend: "live",

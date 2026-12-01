@@ -89,7 +89,7 @@ export class FakeShell {
       this.end({ reason: "exited", exitCode: 0 });
       return;
     }
-    if (command === "pwd") this.#emit(`/Users/demo/${this.#projectName}\r\n`);
+    if (command === "pwd") this.#emit(`${this.#projectName === "Home" ? "/Users/demo" : `/Users/demo/${this.#projectName}`}\r\n`);
     else if (command === "clear") this.#emit("\x1b[2J\x1b[H");
     else if (command !== "") this.#emit(`demo: nothing runs here: ${command}\r\n`);
     this.#emit(PROMPT);
@@ -125,7 +125,7 @@ export function createFakeTerminals(deps: FakeTerminalDeps): TerminalApi & { rea
     async openTerminal(computerId, input) {
       const projects = await deps.projects(computerId);
       if (!projects.ok) return projects;
-      const project = projects.value.find((p) => p.id === input.projectId);
+      const project = input.projectId === "" ? { id: "", name: "Home" } : projects.value.find((p) => p.id === input.projectId);
       if (project === undefined) return { ok: false, error: { code: "not_found", message: "project not found" } };
       counter += 1;
       const shell = new FakeShell(`term_demo_${counter}`, project.name);

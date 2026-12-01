@@ -60,6 +60,8 @@ type Config struct {
 	// from a shared secret. Nil keeps the coturn derivation in ICE. When it
 	// fails, the configured STUN servers are sent on their own.
 	TURNProvider TURNProvider
+	// ICETransportPolicy can require TURN; the default allows direct paths too.
+	ICETransportPolicy pion.ICETransportPolicy
 	// ConnectTimeout is how long a phone has to open its DataChannel; zero
 	// means DefaultConnectTimeout.
 	ConnectTimeout time.Duration
@@ -94,14 +96,15 @@ type peer struct {
 	ctx       context.Context
 	createdAt time.Time
 
-	mu       sync.Mutex
-	pc       *pion.PeerConnection
-	dc       *pion.DataChannel
-	open     bool
-	closed   bool
-	offered  bool
-	prologue []byte
-	timer    *time.Timer
+	mu         sync.Mutex
+	pc         *pion.PeerConnection
+	dc         *pion.DataChannel
+	open       bool
+	closed     bool
+	offered    bool
+	prologue   []byte
+	timer      *time.Timer
+	iceServers []ICEServer
 
 	// Candidates are held back until the answer has been sent, so the phone
 	// never receives a candidate before it has a remote description.
@@ -300,6 +303,9 @@ func (a *Acceptor) sendICEServers(ctx context.Context, p *peer) {
 	if servers == nil {
 		servers = []ICEServer{}
 	}
+	p.mu.Lock()
+	p.iceServers = servers
+	p.mu.Unlock()
 	payload, err := encodeSignal(ICEServersMessage{V: SignalVersion, Servers: servers})
 	if err != nil {
 		a.event(p.id, "cannot encode ICE servers: %v", err)
@@ -363,7 +369,16 @@ func (a *Acceptor) handleOffer(ctx context.Context, p *peer, data []byte) error 
 		return fmt.Errorf("offer: %w", err)
 	}
 
-	pc, err := a.api.NewPeerConnection(pion.Configuration{ICEServers: toPionServers(a.cfg.ICE.Servers("agentik-device"))})
+	p.mu.Lock()
+	servers := p.iceServers
+	p.mu.Unlock()
+	if servers == nil {
+		servers = a.cfg.ICE.Servers("agentik-device")
+	}
+	pc, err := a.api.NewPeerConnection(pion.Configuration{
+		ICEServers:         toPionServers(servers),
+		ICETransportPolicy: a.cfg.ICETransportPolicy,
+	})
 	if err != nil {
 		return fmt.Errorf("create peer connection: %w", err)
 	}

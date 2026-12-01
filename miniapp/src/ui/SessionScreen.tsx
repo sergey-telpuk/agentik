@@ -28,6 +28,7 @@ interface Props {
   /** Chosen once per message; a retry of the same message reuses it. */
   readonly newRequestId: () => string;
   readonly onBack: () => void;
+  readonly onOpenTerminal?: () => void;
 }
 
 /** Distance from the bottom, in pixels, within which new content keeps the view pinned. */
@@ -67,6 +68,7 @@ export function SessionScreen({
   copyText,
   newRequestId,
   onBack,
+  onOpenTerminal,
 }: Props) {
   const [turns, setTurns] = useState<readonly TaskSummary[] | null>(initialTurn === null ? null : [initialTurn]);
   // The freshest state of every turn, from the stream or from a stop request.
@@ -211,7 +213,7 @@ export function SessionScreen({
         onClick={() => setConfirmStop(true)}
         disabled={!canRequestCancel(active.state)}
       >
-        Stop task
+        Stop response
       </button>
     );
   }
@@ -267,20 +269,20 @@ export function SessionScreen({
       </form>
       <p id={counterId} className={tooLong ? "hint hint-bad" : "hint"}>
         {active !== null
-          ? "The agent is working. You can send the next message when it finishes."
+          ? "The agent is replying. You can send another message when it finishes."
           : `${trimmed.length} / ${MAX_PROMPT_LENGTH} characters`}
       </p>
     </div>
   );
 
   return (
-    <Page title="Conversation" subtitle={projectName} onBack={onBack} footer={footer}>
+    <Page title="Chat" subtitle={projectName} onBack={onBack} footer={footer} actions={onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={onOpenTerminal} aria-label="Open terminal"><span aria-hidden="true">⌘</span> Terminal</button>}>
       {loadError !== null && (
-        <Notice tone="bad" alert title={turns === null ? "Could not load the conversation" : "Could not refresh the conversation"}>
+        <Notice tone="bad" alert title={turns === null ? "Could not load the chat" : "Could not refresh the chat"}>
           <p>{loadError}</p>
         </Notice>
       )}
-      {turns === null && loadError === null && <SkeletonList rows={4} label="Loading conversation" />}
+      {turns === null && loadError === null && <SkeletonList rows={4} label="Loading chat" />}
       {truncated && <p className="hint">Earlier messages are not shown. They are stored on the computer.</p>}
       {turns !== null && (
         <ol className="conversation" aria-label="Conversation">
@@ -300,7 +302,7 @@ export function SessionScreen({
       )}
       {active !== null && (
         <p className="hint keep-running">
-          Closing the app does not cancel the task. It keeps running on the computer; reopen Agentik to see its state.
+          You can close the app. Your agent keeps working on the computer.
         </p>
       )}
 
@@ -319,7 +321,7 @@ export function SessionScreen({
       {confirmStop && (
         <ConfirmDialog
           title="Stop this task?"
-          confirmLabel="Stop task"
+          confirmLabel="Stop response"
           cancelLabel="Keep running"
           destructive
           busy={stopping}

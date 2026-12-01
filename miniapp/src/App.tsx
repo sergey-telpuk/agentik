@@ -193,7 +193,7 @@ export function App({ services: provided }: Props) {
       {ready === null ? (
         <div className="boot" role="status">
           <span className="spinner" aria-hidden="true" />
-          <p>Starting…</p>
+          <p>Connecting…</p>
         </div>
       ) : (
         <Screen
@@ -246,7 +246,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
               if (!result.ok) return;
               const computer = result.value.find((c) => c.id === computerId);
               if (computer === undefined) return;
-              push({ name: "session", computer, sessionId, projectId, projectName: projectId, initialTurn: null });
+              push({ name: "session", computer, sessionId, projectId, projectName: projectId === "" ? "Home" : projectId, initialTurn: null });
             });
           }}
           onNew={() => push({ name: "start_chat" })}
@@ -264,7 +264,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
               name: "session",
               computer,
               sessionId: task.sessionId,
-              projectId: project.id,
+              projectId: task.projectId,
               projectName: project.name,
               initialTurn: task,
             })
@@ -373,7 +373,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
       // conversation (and issue its first RPC) until this route reconnects.
       if (connection?.phase !== "ready") {
         return (
-          <Page title="Conversation" subtitle={route.projectName} onBack={back}>
+          <Page title="Chat" subtitle={route.projectName} onBack={back}>
             {connection?.phase === "failed" ? (
               <Notice tone="bad" alert title="Could not connect">
                 <p>{connection.message}</p>
@@ -390,6 +390,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
           projectId={route.projectId}
           projectName={route.projectName}
           sessionId={route.sessionId}
+          onOpenTerminal={() => push({ name: "terminal", computer: route.computer, projectId: route.projectId, projectName: route.projectName })}
           initialTurn={route.initialTurn}
           now={now}
           copyText={copyToClipboard}

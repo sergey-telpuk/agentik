@@ -1,5 +1,5 @@
 /**
- * The model list of an agent as a native select. Shared by the New task form
+ * The model list of an agent as a native select. Shared by the New chat form
  * and the conversation composer so both offer the same options in the same
  * order. Names come from the computer and are rendered as plain text.
  */

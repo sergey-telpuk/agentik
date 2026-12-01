@@ -74,12 +74,12 @@ export function ProjectScreen({ api, computerId, projectId, projectName, now, on
       footer={
         onOpenTerminal === undefined ? (
           <button type="button" className="button button-primary button-block" onClick={onNewTask}>
-            New task
+            New chat
           </button>
         ) : (
           <div className="button-row">
             <button type="button" className="button button-primary" onClick={onNewTask}>
-              New task
+              New chat
             </button>
             <button type="button" className="button button-secondary" onClick={onOpenTerminal}>
               Terminal
@@ -96,7 +96,7 @@ export function ProjectScreen({ api, computerId, projectId, projectName, now, on
       )}
       {ready !== null && conversations.length === 0 && (
         <Empty title={ready.source === "local" && api.backend === "live" ? "No tasks started from this phone yet." : "No tasks in this project yet."}>
-          <p>Start one with “New task”. It runs on the computer and keeps running if you close the app.</p>
+          <p>Start one with “New chat”. It runs on the computer and keeps running if you close the app.</p>
         </Empty>
       )}
       {ready !== null && ready.warning !== null && (

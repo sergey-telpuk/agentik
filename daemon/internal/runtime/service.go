@@ -766,7 +766,7 @@ func (s *Service) handleSessionDelete(ctx context.Context, sess *secure.ManagedS
 	}
 	// The project must be one this client may use, so a session id alone never
 	// reaches a conversation outside the local project catalogue.
-	proj, err := s.projects.Get(params.ProjectID)
+	proj, err := s.resolveChatProject(ctx, params.ProjectID)
 	if err != nil {
 		s.sendError(ctx, sess, req.RequestID, "not_found", err.Error())
 		return
@@ -932,15 +932,21 @@ func (s *Service) handleSessionOpen(ctx context.Context, sess *secure.ManagedSes
 		s.sendError(ctx, sess, req.RequestID, "bad_request", err.Error())
 		return
 	}
-	proj, err := s.projects.Get(params.ProjectID)
+	proj, err := s.resolveChatProject(ctx, params.ProjectID)
 	if err != nil {
 		s.sendError(ctx, sess, req.RequestID, "not_found", err.Error())
 		return
 	}
 
 	agentName := params.Agent
+	if params.SessionID != "" && agentName == "" {
+		_ = s.db.SQL().QueryRowContext(ctx, "SELECT adapter FROM agent_sessions WHERE id = ? AND project_id = ?", params.SessionID, proj.ID).Scan(&agentName)
+	}
 	if agentName == "" {
 		agentName = proj.AllowedAgent
+		if agentName == "*" {
+			agentName = codex.AgentName
+		}
 	}
 	if !proj.AllowsAgent(agentName) {
 		s.sendError(ctx, sess, req.RequestID, "bad_request", fmt.Sprintf("agent %q is not permitted in project %q", agentName, proj.ID))
@@ -1111,10 +1117,6 @@ func (s *Service) handleTaskStart(ctx context.Context, sess *secure.ManagedSessi
 		s.sendError(ctx, sess, req.RequestID, "bad_request", err.Error())
 		return
 	}
-	if strings.TrimSpace(params.ProjectID) == "" {
-		s.sendError(ctx, sess, req.RequestID, "bad_request", "project_id is required")
-		return
-	}
 	if strings.TrimSpace(params.Prompt) == "" {
 		s.sendError(ctx, sess, req.RequestID, "bad_request", "prompt is required")
 		return
@@ -1124,7 +1126,7 @@ func (s *Service) handleTaskStart(ctx context.Context, sess *secure.ManagedSessi
 		return
 	}
 
-	proj, err := s.projects.Get(params.ProjectID)
+	proj, err := s.resolveChatProject(ctx, params.ProjectID)
 	if err != nil {
 		s.sendError(ctx, sess, req.RequestID, "not_found", err.Error())
 		return
@@ -1139,6 +1141,9 @@ func (s *Service) handleTaskStart(ctx context.Context, sess *secure.ManagedSessi
 	}
 	if agentName == "" {
 		agentName = proj.AllowedAgent
+		if agentName == "*" {
+			agentName = codex.AgentName
+		}
 	}
 	requestedModel := strings.TrimSpace(params.Model)
 	if len(requestedModel) > maxModelIDBytes {

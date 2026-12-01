@@ -92,16 +92,10 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
         setState({ kind: "error", message: sentence(projects.error.message) });
         return;
       }
-      if (projects.value.length === 0) {
-        setState({ kind: "empty" });
-        return;
-      }
-      const project = projects.value.find((p) => p.id === last?.projectId) ?? projects.value[0];
-      if (project === undefined) {
-        setState({ kind: "empty" });
-        return;
-      }
-      setState({ kind: "ready", target: { computer: preferred, projects: projects.value, project } });
+      const home: Project = { id: "", name: "Home", activeTasks: 0 };
+      const folders = [home, ...projects.value];
+      const project = folders.find((p) => p.id === last?.projectId) ?? home;
+      setState({ kind: "ready", target: { computer: preferred, projects: folders, project } });
     })();
     return () => {
       cancelled = true;
@@ -111,7 +105,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
 
   if (state.kind === "loading") {
     return (
-      <Page title="New conversation" onBack={onBack}>
+      <Page title="New chat" onBack={onBack}>
         <SkeletonList rows={3} label="Preparing" />
       </Page>
     );
@@ -119,7 +113,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
 
   if (state.kind === "error") {
     return (
-      <Page title="New conversation" onBack={onBack}>
+      <Page title="New chat" onBack={onBack}>
         <Notice tone="bad" alert title="Could not start">
           <p>{state.message}</p>
           <button type="button" className="button button-primary" onClick={() => {
@@ -133,7 +127,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
 
   if (state.kind === "empty") {
     return (
-      <Page title="New conversation" onBack={onBack}>
+      <Page title="New chat" onBack={onBack}>
         <Empty
           title="Nothing to write to yet."
           action={

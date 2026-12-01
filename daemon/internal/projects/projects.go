@@ -194,7 +194,7 @@ func (c *Catalogue) Remove(id string) bool {
 
 // AllowsAgent reports whether the named agent may run in this project.
 func (p Project) AllowsAgent(agent string) bool {
-	return agent != "" && agent == p.AllowedAgent
+	return agent != "" && (p.AllowedAgent == "*" || agent == p.AllowedAgent)
 }
 
 // Resolve turns a project-relative path into an absolute path inside the
