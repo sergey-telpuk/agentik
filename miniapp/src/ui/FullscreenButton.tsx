@@ -19,8 +19,8 @@ export function FullscreenButton({ runtime }: { runtime: TelegramRuntime }) {
    } else if (document.fullscreenElement) await document.exitFullscreen();
    else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
    else throw new Error();
-  } catch { setError("Полный экран недоступен. Попробуйте открыть приложение в обновлённом Telegram."); }
+  } catch { setError("Full screen is unavailable. Try opening the app in an updated version of Telegram."); }
   finally { setBusy(false); }
  }
- return <div className="app-toolbar"><span>Agentik</span><button type="button" className="button button-ghost" disabled={busy} onClick={() => void toggle()}>{full ? "Выйти из полного экрана" : "На весь экран"}</button>{error && <p role="alert">{error}</p>}</div>;
+ return <div className="app-toolbar"><span>Agentik</span><button type="button" className="button button-ghost" disabled={busy} onClick={() => void toggle()}>{full ? "Exit full screen" : "Full screen"}</button>{error && <p role="alert">{error}</p>}</div>;
 }

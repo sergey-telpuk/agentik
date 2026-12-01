@@ -30,9 +30,9 @@ async function click(label: string, dialog = false) {
 }
 it("requires confirmation and clears all connected computers including the final chat", async () => {
  const clear = await setup();
- await click("Удалить всю историю"); expect(clear).not.toHaveBeenCalled();
+ await click("Delete all history"); expect(clear).not.toHaveBeenCalled();
  await click("Cancel", true); expect(clear).not.toHaveBeenCalled();
- await click("Удалить всю историю"); await click("Удалить всю историю", true);
+ await click("Delete all history"); await click("Delete all history", true);
  expect(clear.mock.calls.map(c => c[0])).toEqual(["one", "two"]);
  expect(container.querySelectorAll(".chat-item")).toHaveLength(0);
  expect(container.textContent).toContain("Start your first chat");
@@ -40,7 +40,7 @@ it("requires confirmation and clears all connected computers including the final
 });
 it("keeps failed computers visible and reports partial failures", async () => {
  const clear = await setup(true);
- await click("Удалить всю историю"); await click("Удалить всю историю", true);
+ await click("Delete all history"); await click("Delete all history", true);
  expect(clear).toHaveBeenCalledTimes(2);
  expect(container.querySelectorAll(".chat-item")).toHaveLength(1);
  expect(container.textContent).toContain("two: Stop the active response first.");

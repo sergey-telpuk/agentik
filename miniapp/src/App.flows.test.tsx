@@ -149,16 +149,16 @@ describe("App flows on mock data", () => {
     await click("Add a health check endpoint to the relay", 100);
     const messages = [...container.querySelectorAll(".bubble-user .bubble-text")].map(p => p.textContent);
     expect(messages.length).toBeGreaterThan(0);
-    await click("Открыть терминал", 100);
+    await click("Open terminal", 100);
     expect(heading()).toBe("Terminal");
     expect(terminalInputs).toHaveLength(1);
     expect(terminalInputs[0]?.input.projectId).toBe("proj_agentik");
     expect(terminalInputs[0]?.computerId).toBeTruthy();
     expect(container.textContent).toContain("Agentik");
     await click("Back", 100);
-    expect(heading()).toBe("Чат");
+    expect(heading()).toBe("Chat");
     expect([...container.querySelectorAll(".bubble-user .bubble-text")].map(p => p.textContent)).toEqual(messages);
-    expect(find("Открыть терминал")).toBeDefined();
+    expect(find("Open terminal")).toBeDefined();
   });
 
   it("lists computers as icon rows with name, id and OPEN, and no status text", async () => {
@@ -231,16 +231,16 @@ describe("App flows on mock data", () => {
   it("runs a new task, streams events and shows the result", async () => {
     await openMainProject("happy");
     expect(container.textContent).toContain("No tasks in this project yet");
-    await click("Новый чат", 100);
-    expect(find("Отправить").disabled).toBe(true);
+    await click("New chat", 100);
+    expect(find("Send").disabled).toBe(true);
     await typePrompt("Make the relay tests pass");
-    await click("Отправить", 0);
-    expect(heading()).toBe("Чат");
+    await click("Send", 0);
+    expect(heading()).toBe("Chat");
     expect(container.textContent).toContain("You can close the app. Your agent keeps working on the computer.");
     await advance(3000);
     expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("running");
     expect(find("Stop response").disabled).toBe(false);
-    expect(find("Отправить").disabled).toBe(true);
+    expect(find("Send").disabled).toBe(true);
     await advance(20_000);
     // The chip is only for a turn that runs or ended otherwise; a reply that succeeded has none.
     expect(container.querySelector(".bubble-agent .chip")).toBeNull();
@@ -258,7 +258,7 @@ describe("App flows on mock data", () => {
     expect(container.textContent).not.toContain("Now add a regression test for it");
 
     await click("Add a health check endpoint to the relay", 100);
-    expect(heading()).toBe("Чат");
+    expect(heading()).toBe("Chat");
     const prompts = [...container.querySelectorAll(".bubble-user .bubble-text")].map((p) => p.textContent);
     expect(prompts).toEqual([
       "Add a health check endpoint to the relay",
@@ -268,24 +268,24 @@ describe("App flows on mock data", () => {
     expect(container.querySelectorAll(".bubble-agent")).toHaveLength(3);
     expect(container.textContent).toContain("Added a regression test for /healthz");
     expect(container.textContent).toContain("relay/src/index.test.ts");
-    expect(find("Отправить").disabled).toBe(true);
+    expect(find("Send").disabled).toBe(true);
 
     await typePrompt("Thanks. Anything left to do?");
-    expect(find("Отправить").disabled).toBe(false);
-    await click("Отправить", 0);
+    expect(find("Send").disabled).toBe(false);
+    await click("Send", 0);
     expect(startInputs).toHaveLength(1);
     expect(startInputs[0]?.sessionId).toBeDefined();
     expect(startInputs[0]?.prompt).toBe("Thanks. Anything left to do?");
     // The composer is cleared, the message is in the conversation, and Send waits for the reply.
     expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("");
     expect(container.querySelectorAll(".bubble-user")).toHaveLength(4);
-    expect(find("Отправить").disabled).toBe(true);
+    expect(find("Send").disabled).toBe(true);
     await advance(10_000);
     expect(container.querySelectorAll(".bubble-agent")).toHaveLength(4);
     expect(container.textContent).toContain("I only touched relay/src/index.ts");
     await typePrompt("Great");
-    expect(find("Отправить").disabled).toBe(false);
-    await click("Отправить", 10_000);
+    expect(find("Send").disabled).toBe(false);
+    await click("Send", 10_000);
     expect(startInputs).toHaveLength(2);
     expect(startInputs[1]?.sessionId).toBe(startInputs[0]?.sessionId);
     expect(startInputs[1]?.requestId).not.toBe(startInputs[0]?.requestId);
@@ -294,9 +294,9 @@ describe("App flows on mock data", () => {
 
   it("stops a task only after confirmation and shows cancelled when confirmed", async () => {
     await openMainProject("happy");
-    await click("Новый чат", 100);
+    await click("New chat", 100);
     await typePrompt("Long job");
-    await click("Отправить", 2500);
+    await click("Send", 2500);
     await click("Stop response");
     expect(dialog()?.textContent).toContain("Stop this task?");
     await click("Keep running");
@@ -311,7 +311,7 @@ describe("App flows on mock data", () => {
     expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("cancelled");
     // A stopped turn leaves the conversation open for the next message.
     await typePrompt("Never mind");
-    expect(find("Отправить").disabled).toBe(false);
+    expect(find("Send").disabled).toBe(false);
   });
 
   it("opens the approval sheet with the exact operation and applies the decision to that request only", async () => {
@@ -338,9 +338,9 @@ describe("App flows on mock data", () => {
 
   it("shows recovery_required with its explanation and no automatic retry", async () => {
     await openMainProject("recovery");
-    await click("Новый чат", 100);
+    await click("New chat", 100);
     await typePrompt("Regenerate vectors");
-    await click("Отправить", 10_000);
+    await click("Send", 10_000);
     expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("recovery required");
     expect(container.textContent).toContain("The outcome is unknown");
     expect(container.textContent).toContain("never restarts such a task automatically");
@@ -378,10 +378,10 @@ describe("App flows on mock data", () => {
 
   it("does not allow starting a task when Codex is missing", async () => {
     await openMainProject("codex_missing");
-    await click("Новый чат", 100);
+    await click("New chat", 100);
     await typePrompt("Anything");
     expect(container.textContent).toContain("Not installed on Work MacBook");
-    expect(find("Отправить").disabled).toBe(true);
+    expect(find("Send").disabled).toBe(true);
   });
 
   it("opens Settings from a computer screen and returns home after clearing local data", async () => {
@@ -394,7 +394,7 @@ describe("App flows on mock data", () => {
     await click("Clear data", 10);
     expect(container.textContent).toContain("Local pinned data cleared.");
     await click("Back", 10);
-    expect(heading()).toBe("Чаты");
+    expect(heading()).toBe("Chats");
     expect(container.textContent).toContain("No computer paired yet.");
   });
 

@@ -11,12 +11,12 @@ it("enters and exits Telegram fullscreen and reports a refusal", async () => {
   await act(async () => root.render(<FullscreenButton runtime={{ ...noTelegramRuntime, isMiniApp: true, setFullscreen }} />));
   await act(async () => host.querySelector("button")!.click());
   expect(setFullscreen).toHaveBeenLastCalledWith(true);
-  expect(host.textContent).toContain("Выйти из полного экрана");
+  expect(host.textContent).toContain("Exit full screen");
   await act(async () => host.querySelector("button")!.click());
   expect(setFullscreen).toHaveBeenLastCalledWith(false);
   setFullscreen.mockRejectedValueOnce(new Error("unsupported"));
   await act(async () => host.querySelector("button")!.click());
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("недоступен");
-  expect(host.querySelector("button")?.textContent).toBe("На весь экран");
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("unavailable");
+  expect(host.querySelector("button")?.textContent).toBe("Full screen");
  } finally { act(() => root.unmount()); host.remove(); }
 });

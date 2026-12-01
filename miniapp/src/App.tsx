@@ -380,7 +380,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
       // conversation (and issue its first RPC) until this route reconnects.
       if (connection?.phase !== "ready") {
         return (
-          <Page title="Чат" subtitle={route.projectName} onBack={back}>
+          <Page title="Chat" subtitle={route.projectName} onBack={back}>
             {connection?.phase === "failed" ? (
               <Notice tone="bad" alert title="Could not connect">
                 <p>{connection.message}</p>

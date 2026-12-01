@@ -224,9 +224,9 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
 
   return (
     <Page
-      title="Чаты"
+      title="Chats"
       subtitle={readyIds.length > 0 ? `${readyIds.length} computer${readyIds.length === 1 ? "" : "s"} connected` : "Your agents, wherever you are"}
-      footer={<button type="button" className="button button-primary button-block" onClick={computers?.length ? onNew : onComputers}>Новый чат <span aria-hidden="true">＋</span></button>}
+      footer={<button type="button" className="button button-primary button-block" onClick={computers?.length ? onNew : onComputers}>New chat <span aria-hidden="true">＋</span></button>}
       actions={
         <>
         <button type="button" className="icon-button" onClick={onComputers} aria-label="Computers">
@@ -284,10 +284,10 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
         </Empty>
       )}
 
-      {readyIds.length > 0 && <button type="button" className="button button-ghost" disabled={deleting || clearing} onClick={() => setPendingClear(computers?.filter(c => readyIds.includes(c.id)) ?? [])}>{clearing ? "Удаление истории…" : "Удалить всю историю"}</button>}
+      {readyIds.length > 0 && <button type="button" className="button button-ghost" disabled={deleting || clearing} onClick={() => setPendingClear(computers?.filter(c => readyIds.includes(c.id)) ?? [])}>{clearing ? "Deleting history…" : "Delete all history"}</button>}
       {clearMessage !== null && <Notice tone="info" title="History deleted"><p>{clearMessage}</p></Notice>}
       {deleteError !== null && <Notice tone="bad" alert title="Deletion could not be completed"><p>{deleteError}</p><button className="button button-ghost" type="button" onClick={() => setDeleteError(null)}>Dismiss</button></Notice>}
-      {rows.length > 0 && <label className="chat-search"><span className="visually-hidden">Поиск чатов</span><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск чатов" /></label>}
+      {rows.length > 0 && <label className="chat-search"><span className="visually-hidden">Search chats</span><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search chats" /></label>}
       {rows.length > 0 && (
         <ul className="chat-list">
           {rows.filter((row) => row.title.toLowerCase().includes(search.toLowerCase())).map((row) => {
@@ -336,7 +336,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
       )}
 
       {pendingClear !== null && (
-        <ConfirmDialog title="Удалить всю историю?" confirmLabel="Удалить всю историю" destructive busy={clearing}
+        <ConfirmDialog title="Delete all history?" confirmLabel="Delete all history" destructive busy={clearing}
           onConfirm={() => void runClear(confirmClear)} onCancel={() => setPendingClear(null)}>
           <p>Delete every Agentik chat and message on {pendingClear.map(c => c.name).join(", ")}, including chats outside the current search. This cannot be undone.</p>
           <p>Offline computers are not affected. Stop active responses first. Computer pairings and folders are kept. Installed agents may keep their own history.</p>

@@ -97,9 +97,9 @@ export function NewTaskScreen({
 
   return (
     <Page
-      title="Новый чат"
+      title="New chat"
       subtitle={projectName}
-      onBack={onBack} actions={onOpenTerminal && <button type="button" className="button button-secondary" onClick={onOpenTerminal}>Открыть терминал</button>}
+      onBack={onBack} actions={onOpenTerminal && <button type="button" className="button button-secondary" onClick={onOpenTerminal}>Open terminal</button>}
       footer={
         <button
           type="button"
@@ -108,7 +108,7 @@ export function NewTaskScreen({
           aria-busy={busy}
           onClick={() => void run(submit)}
         >
-          {busy ? "Connecting…" : "Отправить"}
+          {busy ? "Connecting…" : "Send"}
         </button>
       }
     >
@@ -120,7 +120,7 @@ export function NewTaskScreen({
         }}
       >
         <div className="field">
-          <label htmlFor={promptId}>Сообщение</label>
+          <label htmlFor={promptId}>Message</label>
           <textarea
             id={promptId}
             rows={4}
@@ -141,11 +141,11 @@ export function NewTaskScreen({
 
         {projects !== undefined && onProject !== undefined && (
           <section className="field">
-            <h3>Рабочая папка</h3>
-            <p>{projectId === "" ? "Home — по умолчанию" : projectName}</p>
-            <p className="hint">Можно сразу начать чат. Для работы с проектом выберите его папку.</p>
-            <button type="button" className="button button-secondary" disabled={busy || choosingFolder} onClick={() => setShowFolders(v => !v)}>{showFolders ? "Скрыть папки" : "Выбрать папку"}</button>
-            {projectId !== "" && <button type="button" className="button button-ghost" disabled={busy || choosingFolder} onClick={() => onProject("")}>Использовать Home</button>}
+            <h3>Working folder</h3>
+            <p>{projectId === "" ? "Home — default" : projectName}</p>
+            <p className="hint">You can start chatting right away. To work on a project, choose its folder.</p>
+            <button type="button" className="button button-secondary" disabled={busy || choosingFolder} onClick={() => setShowFolders(v => !v)}>{showFolders ? "Hide folders" : "Choose folder"}</button>
+            {projectId !== "" && <button type="button" className="button button-ghost" disabled={busy || choosingFolder} onClick={() => onProject("")}>Use Home</button>}
             {showFolders && <FolderTree api={api} computerId={computerId} busy={busy || choosingFolder} onSelect={path => void runChooseFolder(async () => {
               const result = await api.addProject(computerId, path);
               if (result.ok) { onFolderSelected?.(result.value); setShowFolders(false); setError(null); }

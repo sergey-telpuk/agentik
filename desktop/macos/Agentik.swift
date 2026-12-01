@@ -73,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         command.target = self; command.action = #selector(sendCommand)
         row.addArrangedSubview(command); row.addArrangedSubview(button("Send", #selector(sendCommand)))
         content.addArrangedSubview(row); row.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
-        let historyTitle = NSTextField(labelWithString: "История и база данных")
+        let historyTitle = NSTextField(labelWithString: "History and database")
         historyTitle.font = .systemFont(ofSize: 13, weight: .semibold)
         content.addArrangedSubview(historyTitle)
         let historyPath = NSTextField(wrappingLabelWithString: historyDirectory.appendingPathComponent("agentik.db").path)
@@ -85,8 +85,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         sizeTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.updateHistorySize() }
         historyPath.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
         let historyActions = NSStackView(); historyActions.orientation = .horizontal; historyActions.spacing = 12
-        historyActions.addArrangedSubview(button("Удалить историю", #selector(clearHistory)))
-        historyActions.addArrangedSubview(button("Пересоздать базу", #selector(rebuildHistory)))
+        historyActions.addArrangedSubview(button("Delete history", #selector(clearHistory)))
+        historyActions.addArrangedSubview(button("Rebuild database", #selector(rebuildHistory)))
         content.addArrangedSubview(historyActions)
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         start()
@@ -180,20 +180,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 total += Int64(bytes)
             }
         }
-        historySize.stringValue = "На диске (база и служебные файлы): " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+        historySize.stringValue = "Disk usage (database and supporting files): " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
     }
     private func confirmHistoryMaintenance(rebuild: Bool) {
         guard process?.isRunning == true else {
-            let notice = NSAlert(); notice.messageText = "Сначала запустите Agentik"; notice.runModal(); return
+            let notice = NSAlert(); notice.messageText = "Start Agentik first"; notice.runModal(); return
         }
         let alert = NSAlert()
-        alert.messageText = rebuild ? "Пересоздать базу истории?" : "Удалить всю историю?"
-        alert.informativeText = "Все чаты Agentik будут удалены без возможности отмены. Привязка устройств и рабочие папки сохранятся. Если агент ещё отвечает, операция не выполнится."
+        alert.messageText = rebuild ? "Rebuild history database?" : "Delete all history?"
+        alert.informativeText = "All Agentik chats will be permanently deleted. Paired devices and working folders will be kept. This operation cannot run while an agent is responding."
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Отмена")
-        alert.addButton(withTitle: rebuild ? "Пересоздать" : "Удалить")
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: rebuild ? "Rebuild" : "Delete")
         if alert.runModal() == .alertSecondButtonReturn {
-            append("\nОперация выполняется в фоне. Устройства остаются подключёнными.\n")
+            append("\nThe operation is running in the background. Devices remain connected.\n")
             send(rebuild ? "rebuild-history" : "clear-history")
         }
     }

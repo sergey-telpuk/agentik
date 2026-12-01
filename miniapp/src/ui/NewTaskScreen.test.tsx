@@ -106,7 +106,7 @@ async function choose(select: HTMLSelectElement, value: string): Promise<void> {
 }
 
 async function start(): Promise<void> {
-  const button = [...container.querySelectorAll("button")].find((b) => b.textContent === "Отправить");
+  const button = [...container.querySelectorAll("button")].find((b) => b.textContent === "Send");
   if (button === undefined) throw new Error("no start button");
   await act(async () => {
     button.click();
@@ -214,7 +214,7 @@ describe("NewTaskScreen agent picker", () => {
     await type("do it");
     expect(radios().every((r) => r.disabled)).toBe(true);
     expect(modelSelect()).toBeNull();
-    const button = [...container.querySelectorAll("button")].find((b) => b.textContent === "Отправить");
+    const button = [...container.querySelectorAll("button")].find((b) => b.textContent === "Send");
     expect(button?.disabled).toBe(true);
     expect(container.textContent).toContain("No agent is ready");
   });

@@ -106,7 +106,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
 
   if (state.kind === "loading") {
     return (
-      <Page title="Новый чат" onBack={onBack}>
+      <Page title="New chat" onBack={onBack}>
         <SkeletonList rows={3} label="Preparing" />
       </Page>
     );
@@ -114,7 +114,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
 
   if (state.kind === "error") {
     return (
-      <Page title="Новый чат" onBack={onBack}>
+      <Page title="New chat" onBack={onBack}>
         <Notice tone="bad" alert title="Could not start">
           <p>{state.message}</p>
           <button type="button" className="button button-primary" onClick={() => {
@@ -128,7 +128,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
 
   if (state.kind === "empty") {
     return (
-      <Page title="Новый чат" onBack={onBack}>
+      <Page title="New chat" onBack={onBack}>
         <Empty
           title="Nothing to write to yet."
           action={

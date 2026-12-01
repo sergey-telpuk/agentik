@@ -39,8 +39,8 @@ export function FolderTree(props: Props) {
   return () => { cancelled = true; };
  }, [props.api, props.computerId, atRoot]);
  return <div className="folder-tree">
-  <p className="hint">Стрелка раскрывает вложенные папки. Нажмите название, чтобы выбрать папку.</p>
-  {!atRoot && <button type="button" className="button button-ghost" onClick={() => { setRoot(null); setAtRoot(true); }}>Весь компьютер</button>}
+  <p className="hint">Use the arrow to expand subfolders. Select a folder by its name.</p>
+  {!atRoot && <button type="button" className="button button-ghost" onClick={() => { setRoot(null); setAtRoot(true); }}>All folders</button>}
   {error && <p role="alert">{error}</p>}
   {root === null && !error && <p>Loading folders…</p>}
   {root !== null && <ul aria-label="Folders on computer"><Branch key={root.path} {...props} path={root.path} name={root.path} initial={root} /></ul>}

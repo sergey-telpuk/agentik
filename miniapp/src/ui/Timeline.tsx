@@ -13,7 +13,7 @@ import { clockTime, sentence } from "./format";
 
 const KIND_LABEL: Readonly<Record<TaskEvent["kind"], string>> = {
   state: "State",
-  message: "Сообщение",
+  message: "Message",
   command: "Command",
   file_change: "File changed",
   approval_requested: "Approval requested",

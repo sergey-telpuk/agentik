@@ -264,7 +264,7 @@ export function SessionScreen({
             />
           )}
           <button type="submit" className="button button-primary composer-send" disabled={!canSend} aria-busy={sending}>
-            {sending ? "Sending…" : "Отправить"}
+            {sending ? "Sending…" : "Send"}
           </button>
         </div>
       </form>
@@ -277,7 +277,7 @@ export function SessionScreen({
   );
 
   return (
-    <Page title="Чат" subtitle={projectName} onBack={onBack} footer={footer} actions={onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={onOpenTerminal} aria-label="Открыть терминал">Открыть терминал</button>}>
+    <Page title="Chat" subtitle={projectName} onBack={onBack} footer={footer} actions={onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={onOpenTerminal} aria-label="Open terminal">Open terminal</button>}>
       {loadError !== null && (
         <Notice tone="bad" alert title={turns === null ? "Could not load the chat" : "Could not refresh the chat"}>
           <p>{loadError}</p>
