@@ -393,6 +393,8 @@ export interface AgentikApi {
    * refused while an agent is still working there.
    */
   removeProject(computerId: string, projectId: string): Promise<ApiResult<null>>;
+  getClientName(computerId: string): Promise<ApiResult<string | null>>;
+  renameClient(computerId: string, name: string): Promise<ApiResult<string>>;
   listAgents(computerId: string): Promise<ApiResult<Agent[]>>;
   listTasks(computerId: string, projectId: string): Promise<ApiResult<TaskSummary[]>>;
   /**

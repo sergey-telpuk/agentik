@@ -378,6 +378,7 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
   const pinned = new Map<string, ComputerRecord>();
   const sessions = new Map<string, Session>();
   const titles = new Map<string, string>();
+  const clientNames = new Map<string, string>();
   const requests = new Map<string, { key: string; task: MockTask }>();
 
   const start = now();
@@ -701,6 +702,18 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
       return ok(projects);
     },
 
+    async getClientName(computerId) {
+      const record = await session(computerId);
+      return record.ok ? ok(clientNames.get(computerId) ?? null) : record;
+    },
+    async renameClient(computerId, name) {
+      const record = await session(computerId);
+      if (!record.ok) return record;
+      const clean = name.trim();
+      if (!clean || Array.from(clean).length > 64 || /\p{Cc}/u.test(clean)) return fail("invalid", "Use 1–64 characters without control characters.");
+      clientNames.set(computerId, clean);
+      return ok(clean);
+    },
     async listAgents(computerId) {
       const record = await session(computerId);
       return record.ok ? ok(agents()) : record;

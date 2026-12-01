@@ -116,6 +116,7 @@ export interface SessionEventView {
 }
 
 export interface DeviceInfoResult {
+  readonly client_name?: string;
   readonly display_name?: string;
   readonly device_id: string;
   readonly paired: boolean;

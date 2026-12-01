@@ -1,3 +1,4 @@
+import { ClientName } from "./ClientName";
 import { useEffect, useState } from "react";
 import type { Agent, AgentikApi, Computer, ConnectionState } from "../api/types";
 import { CONNECTION_STEPS, connectionText, sentence } from "./format";
@@ -107,6 +108,7 @@ export function ComputerScreen({ api, computer, connection, onRetry, onPair, onF
         <p className="hint">An unreachable computer means neither success nor a stopped task. Nothing new is accepted until it is back.</p>
       )}
 
+      {ready && <ClientName api={api} computerId={computer.id} />}
       {ready && loaded.kind === "ready" && (
         <Section title="Installed agents">
           <div className="button-row">{loaded.agents.map((agent) => <AgentBadge key={agent.id} agent={agent} />)}</div>

@@ -154,6 +154,10 @@ export class AgentikRpcClient {
     return this.request("project.list", {});
   }
 
+  renameClient(name: string): Promise<{ name: string }> {
+    return this.request("client.rename", { name });
+  }
+
   listAgents(): Promise<AgentListResult> {
     return this.request("agent.list", {});
   }

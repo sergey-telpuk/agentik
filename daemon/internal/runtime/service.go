@@ -393,6 +393,8 @@ func (s *Service) HandleMessage(ctx context.Context, sess *secure.ManagedSession
 	}
 
 	switch req.Method {
+	case "client.rename":
+		s.handleClientRename(ctx, sess, client, req)
 	case "project.list":
 		s.handleProjectList(ctx, sess, req)
 	case "fs.list":
@@ -534,8 +536,24 @@ func (s *Service) handleAuthTelegram(ctx context.Context, sess *secure.ManagedSe
 	})
 }
 
+// A client can rename only itself; the authenticated Noise identity owns the row.
+func (s *Service) handleClientRename(ctx context.Context, sess *secure.ManagedSession, client *pairing.TrustedClient, req InboundRequest) {
+	var params struct {
+		Name string `json:"name"`
+	}
+	if err := decodeStrictParams(req.Params, &params); err != nil {
+		s.sendError(ctx, sess, req.RequestID, "bad_request", "name is required")
+		return
+	}
+	if err := s.pairing.RenameClient(ctx, client.ID, params.Name); err != nil {
+		s.sendError(ctx, sess, req.RequestID, "bad_request", err.Error())
+		return
+	}
+	s.sendResult(ctx, sess, req.RequestID, map[string]string{"name": strings.TrimSpace(params.Name)})
+}
+
 func (s *Service) handleDeviceInfo(ctx context.Context, sess *secure.ManagedSession, peerStatic []byte, req InboundRequest) {
-	_, err := s.pairing.VerifyTrustedClient(ctx, peerStatic)
+	client, err := s.pairing.VerifyTrustedClient(ctx, peerStatic)
 	if err == nil {
 		name := "Agentik"
 		if s.displayName != nil {
@@ -547,6 +565,7 @@ func (s *Service) handleDeviceInfo(ctx context.Context, sess *secure.ManagedSess
 		}
 		s.sendResult(ctx, sess, req.RequestID, DeviceInfoResult{
 			DisplayName:  name,
+			ClientName:   client.Label,
 			DeviceID:     s.identity.DeviceIDString(),
 			Paired:       true,
 			PairingState: "paired",

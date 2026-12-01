@@ -133,6 +133,7 @@ type SessionEventView struct {
 
 // DeviceInfoResult describes the connected daemon and pairing state.
 type DeviceInfoResult struct {
+	ClientName   string   `json:"client_name,omitempty"`
 	DisplayName  string   `json:"display_name,omitempty"`
 	DeviceID     string   `json:"device_id"`
 	Paired       bool     `json:"paired"`

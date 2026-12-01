@@ -378,6 +378,12 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
       });
     },
 
+    async getClientName(computerId) {
+      return call(computerId, async (rpc) => (await rpc.deviceInfo()).client_name ?? null);
+    },
+    async renameClient(computerId, name) {
+      return call(computerId, async (rpc) => (await rpc.renameClient(name)).name);
+    },
     async listAgents(computerId) {
       return call(computerId, async (rpc) => agentsFromInfo((await rpc.listAgents()).agents));
     },
