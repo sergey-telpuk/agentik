@@ -41,7 +41,7 @@ It does not stop the daemon or require pairing again. Closing the window still
 stops the app. These operations only affect Agentik history, not CLI-owned history.
 
 
-The computer name defaults to `Agentik <UUID>` and can be edited in the native
+The computer name defaults to `Agentik` and can be edited in the native
 window. It is saved in `desktop-settings.json` beside the database and survives
 history cleanup. Phones receive the name over the authenticated connection.
 

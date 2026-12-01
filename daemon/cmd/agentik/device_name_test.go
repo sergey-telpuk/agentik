@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -12,7 +11,7 @@ func TestDeviceNameSurvivesReloadAndCanReturnToDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	original := s.displayName()
-	if !strings.HasPrefix(original, "Agentik ") || len(s.UUID) != 36 {
+	if original != "Agentik" || len(s.UUID) != 36 {
 		t.Fatal(original)
 	}
 	if err := s.save("Work Mac"); err != nil {
@@ -28,8 +27,8 @@ func TestDeviceNameSurvivesReloadAndCanReturnToDefault(t *testing.T) {
 	if err := again.save(""); err != nil {
 		t.Fatal(err)
 	}
-	if again.displayName() != original {
-		t.Fatal("default UUID changed")
+	if again.displayName() != original || again.UUID != s.UUID {
+		t.Fatal("default name or internal UUID changed")
 	}
 	if err := again.save("name\nreset-access"); err == nil {
 		t.Fatal("accepted control characters")

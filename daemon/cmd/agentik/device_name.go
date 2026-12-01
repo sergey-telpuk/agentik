@@ -49,7 +49,7 @@ func (s *deviceSettings) displayName() string {
 	if s.Name != "" {
 		return s.Name
 	}
-	return "Agentik " + s.UUID
+	return "Agentik"
 }
 func (s *deviceSettings) save(name string) error {
 	name = strings.TrimSpace(name)

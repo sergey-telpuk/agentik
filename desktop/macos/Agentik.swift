@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         content.addArrangedSubview(state)
         let nameRow = NSStackView(); nameRow.orientation = .horizontal; nameRow.spacing = 10
         nameRow.addArrangedSubview(NSTextField(labelWithString: "Computer name"))
-        computerName.placeholderString = "Leave blank to use Agentik + UUID"
+        computerName.placeholderString = "Leave blank to use Agentik"
         nameRow.addArrangedSubview(computerName)
         nameRow.addArrangedSubview(button("Save name", #selector(saveComputerName)))
         content.addArrangedSubview(nameRow)
