@@ -57,6 +57,7 @@ import { QueueLedger, sendWithinBudget } from "./backpressure";
 export interface Env {
   RELAY_ID: string;
   DEVICE: DurableObjectNamespace;
+  TURN_BUDGET: DurableObjectNamespace;
   /** Per-source-IP WebSocket upgrades; see limits.ts. */
   CONNECT_LIMITER: RateLimit;
   /** Per-source-IP registration attempts; see limits.ts. */
@@ -96,6 +97,9 @@ interface SocketState {
   connectionId?: string;
   /** When a client attached or last had a signal forwarded either way (epoch ms). */
   lastActivity?: number;
+  attachedAt?: number;
+  signalCount?: number;
+  signalBytes?: number;
   /** Start of the current rate-limit window (epoch ms). */
   windowStart: number;
   /** Messages seen in the current window. */
@@ -199,9 +203,11 @@ export class DeviceRoom implements DurableObject {
     let next: number | null = null;
     for (const ws of this.#state.getWebSockets()) {
       const state = readState(ws);
-      if (state === null || !isUnauthenticated(state)) continue;
-      if (state.challengeExpiresAt === undefined) continue;
-      if (next === null || state.challengeExpiresAt < next) next = state.challengeExpiresAt;
+      if (state === null) continue;
+      const expiry = state.role === "client"
+        ? (state.attachedAt ?? 0) + LIMITS.clientLifetimeMs
+        : isUnauthenticated(state) ? state.challengeExpiresAt : undefined;
+      if (expiry !== undefined && (next === null || expiry < next)) next = expiry;
     }
     if (next !== null) await this.#state.storage.setAlarm(next);
   }
@@ -219,7 +225,7 @@ export class DeviceRoom implements DurableObject {
 
     const now = Date.now();
     if (this.#isExpired(state, now)) {
-      this.#closeWith(ws, "expired", "challenge expired");
+      this.#closeWith(ws, "expired", "signaling session expired");
       return;
     }
     this.#sweepExpired(now);
@@ -255,7 +261,7 @@ export class DeviceRoom implements DurableObject {
         await this.#handleRegister(ws, current, parsed.value.payload);
         return;
       case "attach":
-        this.#handleAttach(ws, current, parsed.value.payload);
+        await this.#handleAttach(ws, current, parsed.value.payload);
         return;
       case "signal":
         this.#handleSignal(ws, current, parsed.value.payload);
@@ -282,16 +288,15 @@ export class DeviceRoom implements DurableObject {
       // Bounded before the provider is called: the stop has to hold even if
       // the upstream API would happily keep issuing.
       const now = Date.now();
-      const withinDevice = await countIssue(
-        this.#state.storage,
-        "turn:device",
-        LIMITS.maxTurnIssuesPerDevice,
-        LIMITS.turnWindowMs,
-        now,
-      );
+      const withinDevice = await this.#state.storage.transaction((txn) => countIssue(
+        txn, "turn:device", LIMITS.maxTurnIssuesPerDevice, LIMITS.turnWindowMs, now,
+      ));
       if (!withinDevice) {
         throw new TurnQuotaReached("this computer has asked for TURN credentials too often today");
       }
+      const budget = this.#env.TURN_BUDGET.get(this.#env.TURN_BUDGET.idFromName("global"));
+      const admitted = await budget.fetch("https://quota.internal/issue", { method: "POST" });
+      if (!admitted.ok) throw new TurnQuotaReached("the relay TURN issuance budget is exhausted");
       const minted = await mintIceServers({
         servers: this.#env.TURN_SERVERS,
         endpoint: this.#env.TURN_ENDPOINT,
@@ -330,8 +335,9 @@ export class DeviceRoom implements DurableObject {
 
   #isExpired(state: SocketState, now: number): boolean {
     return (
-      isUnauthenticated(state) &&
-      (state.challengeExpiresAt === undefined || now >= state.challengeExpiresAt)
+      (isUnauthenticated(state) &&
+        (state.challengeExpiresAt === undefined || now >= state.challengeExpiresAt)) ||
+      (state.role === "client" && now >= (state.attachedAt ?? 0) + LIMITS.clientLifetimeMs)
     );
   }
 
@@ -340,7 +346,7 @@ export class DeviceRoom implements DurableObject {
     for (const ws of this.#state.getWebSockets()) {
       const state = readState(ws);
       if (state !== null && this.#isExpired(state, now)) {
-        this.#closeWith(ws, "expired", "challenge expired");
+        this.#closeWith(ws, "expired", "signaling session expired");
       }
     }
   }
@@ -464,7 +470,7 @@ export class DeviceRoom implements DurableObject {
       return;
     }
     if (Date.now() >= challengeExpiresAt) {
-      this.#closeWith(ws, "expired", "challenge expired");
+      this.#closeWith(ws, "expired", "signaling session expired");
       return;
     }
     if (!constantTimeEqual(payload.challenge, expectedChallenge)) {
@@ -551,7 +557,7 @@ export class DeviceRoom implements DurableObject {
    * No authority is granted here. The client can exchange signals; the device
    * decides during the Noise handshake whether it is a paired peer.
    */
-  #handleAttach(ws: WebSocket, state: SocketState, payload: AttachPayload): void {
+  async #handleAttach(ws: WebSocket, state: SocketState, payload: AttachPayload): Promise<void> {
     if (state.role !== "pending") {
       this.#send(ws, errorMessage("bad_request", "this connection is already registered or attached"));
       return;
@@ -603,10 +609,14 @@ export class DeviceRoom implements DurableObject {
       role: "client",
       connectionId,
       lastActivity: now,
+      attachedAt: now,
+      signalCount: 0,
+      signalBytes: 0,
       windowStart: state.windowStart,
       windowCount: state.windowCount,
     });
 
+    await this.#scheduleSweep(now + LIMITS.clientLifetimeMs);
     this.#send(ws, {
       type: "attached",
       deviceId: formatDeviceId(payload.deviceId),
@@ -658,6 +668,7 @@ export class DeviceRoom implements DurableObject {
         );
         return;
       }
+      if (!this.#chargeSignal(target, payload.data.byteLength)) return;
       if (this.#send(target, signalMessage(payload.kind, payload.data))) {
         this.#touch(target);
       } else {
@@ -691,6 +702,7 @@ export class DeviceRoom implements DurableObject {
       this.#send(ws, errorMessage("peer_unavailable", "the peer is not connected"));
       return;
     }
+    if (!this.#chargeSignal(ws, payload.data.byteLength)) return;
     const message = serializeServerMessage(
       signalMessage(payload.kind, payload.data, state.connectionId),
     );
@@ -715,6 +727,20 @@ export class DeviceRoom implements DurableObject {
     if (charged + message.length > LIMITS.maxClientShareBytes) return false;
     const clientLimit = LIMITS.maxDeviceBufferedBytes - LIMITS.deviceReserveBytes;
     return this.#deliver(device, message, clientLimit, connectionId);
+  }
+
+  /** Bound both directions across rate windows and Durable Object hibernation. */
+  #chargeSignal(client: WebSocket, bytes: number): boolean {
+    const state = readState(client);
+    if (state?.role !== "client") return false;
+    const signalCount = (state.signalCount ?? 0) + 1;
+    const signalBytes = (state.signalBytes ?? 0) + bytes;
+    if (this.#isExpired(state, Date.now()) || signalCount > LIMITS.maxSignalsPerClient || signalBytes > LIMITS.maxSignalBytesPerClient) {
+      this.#closeWith(client, "rate_limited", "signaling session budget exhausted");
+      return false;
+    }
+    writeState(client, { ...state, signalCount, signalBytes });
+    return true;
   }
 
   /** Returns a device socket's ledger, brought up to date with what has drained. */

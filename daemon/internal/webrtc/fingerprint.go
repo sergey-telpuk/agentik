@@ -16,8 +16,8 @@ var ErrNoFingerprint = errors.New("webrtc: SDP has no sha-256 DTLS fingerprint")
 // in an SDP.
 //
 // Only sha-256 is accepted: the Noise prologue binds a fixed 32-byte value,
-// and a peer that offers only a weaker algorithm is refused rather than
-// downgraded. Every sha-256 fingerprint line in the SDP (session level and
+// and any other algorithm is refused, including mixed-algorithm SDP.
+// Every fingerprint line in the SDP (session level and
 // per media section) must agree; two different values are an error, because
 // which one DTLS would verify against would then be ambiguous.
 func ExtractFingerprint(sdp string) ([]byte, error) {
@@ -33,7 +33,7 @@ func ExtractFingerprint(sdp string) ([]byte, error) {
 			return nil, fmt.Errorf("webrtc: malformed fingerprint line")
 		}
 		if !strings.EqualFold(fields[0], "sha-256") {
-			continue
+			return nil, errors.New("webrtc: unsupported DTLS fingerprint algorithm")
 		}
 		fp, err := parseFingerprint(fields[1])
 		if err != nil {

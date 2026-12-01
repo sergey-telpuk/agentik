@@ -67,6 +67,21 @@ describe("PhoneIdentityStore", () => {
     expect(session.writes).toEqual([]);
   });
 
+  it("never reads or writes a private key through DeviceStorage", async () => {
+    const device = new MemoryBackend("device");
+    const get = vi.spyOn(device, "get");
+    const set = vi.spyOn(device, "set");
+    const store = await PhoneIdentityStore.open({ secure: null, device });
+    expect(await store.getOrCreate()).toMatchObject({ ok: false, code: "persistence_unsupported" });
+    expect(get).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+    const secure = new MemoryBackend("secure");
+    secure.failGet = true;
+    const failed = await PhoneIdentityStore.open({ secure, device });
+    expect(await failed.getOrCreate()).toMatchObject({ ok: false, code: "persistence_unsupported" });
+    expect(get).not.toHaveBeenCalled();
+  });
+
   it("reports corrupt stored identity instead of overwriting it", async () => {
     const backend = new MemoryBackend("secure");
     backend.data.set("agentik_phone_identity_v1", "{bad");

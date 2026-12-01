@@ -3,8 +3,8 @@
  * `ExtractFingerprint` in `daemon/internal/webrtc/fingerprint.go`.
  *
  * Only sha-256 is accepted: the Noise prologue binds a fixed 32-byte value,
- * so a peer offering only a weaker algorithm is refused, not downgraded.
- * Every sha-256 fingerprint line (session and media level) must agree.
+ * so every other algorithm is rejected, including mixed-algorithm SDP.
+ * Every fingerprint line (session and media level) must agree.
  */
 
 import { DTLS_FINGERPRINT_SIZE } from "./prologue";
@@ -38,7 +38,7 @@ export function extractFingerprint(sdp: string): Uint8Array {
     if (!line.startsWith("a=fingerprint:")) continue;
     const fields = line.slice("a=fingerprint:".length).split(/\s+/).filter((f) => f !== "");
     if (fields.length !== 2) throw new FingerprintError("malformed fingerprint line");
-    if (fields[0]?.toLowerCase() !== "sha-256") continue;
+    if (fields[0]?.toLowerCase() !== "sha-256") throw new FingerprintError("unsupported DTLS fingerprint algorithm");
     const fp = parseFingerprint(fields[1] ?? "");
     if (found !== null && !sameBytes(found, fp)) {
       throw new FingerprintError("SDP declares more than one distinct DTLS fingerprint");

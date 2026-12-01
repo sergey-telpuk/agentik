@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/sergey-telpuk/agentik/daemon/internal/childenv"
 )
 
 const (
@@ -51,9 +53,7 @@ func (a *AppServerAdapter) listModels(ctx context.Context) ([]Model, error) {
 	fullArgs := append(append([]string(nil), a.extraArgs...), "app-server", "--listen", "stdio://")
 	cmd := exec.CommandContext(ctx, path, fullArgs...)
 	cmd.WaitDelay = time.Second
-	if len(a.extraEnv) > 0 {
-		cmd.Env = append(cmd.Environ(), a.extraEnv...)
-	}
+	cmd.Env = childenv.Filter(append(cmd.Environ(), a.extraEnv...))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

@@ -11,6 +11,7 @@ import { sourceKey } from "./limits";
 import { formatDeviceId, parseDeviceId } from "./protocol";
 
 export { DeviceRoom };
+export { TurnBudget } from "./turn-budget";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {

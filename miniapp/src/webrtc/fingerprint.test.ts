@@ -18,6 +18,8 @@ describe("extractFingerprint", () => {
   it.each([
     ["two different values", `a=fingerprint:sha-256 ${a}\r\na=fingerprint:sha-256 ${b}\r\n`],
     ["none", "v=0\r\n"],
+    ["sha-1 after sha-256", `a=fingerprint:sha-256 ${a}\r\na=fingerprint:sha-1 AB:CD\r\n`],
+    ["sha-512 before sha-256", `a=fingerprint:sha-512 AB:CD\r\na=fingerprint:sha-256 ${a}\r\n`],
     ["only sha-1", "a=fingerprint:sha-1 AB:CD\r\n"],
     ["too short", "a=fingerprint:sha-256 AB:CD\r\n"],
     ["not hex", `a=fingerprint:sha-256 ${a.replace("AB", "ZZ")}\r\n`],

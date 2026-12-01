@@ -33,10 +33,10 @@ jobs:
     env:
       GOTOOLCHAIN: go1.27.4 # pinned like daemon/go.mod
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0 # full history and tags, so a tag on HEAD can be found
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: daemon/go.mod
           cache-dependency-path: daemon/go.sum
@@ -79,7 +79,7 @@ jobs:
           # Mini App's 404.html fallback.
           sed "s/@VERSION@/$version/g" .github/downloads/index.html > "$out/index.html"
           (cd "$out" && sha256sum agentik-darwin-* agentik-linux-* Agentik-linux-*.tar.gz > SHA256SUMS && cat SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: daemon-downloads
           path: downloads
@@ -89,8 +89,8 @@ jobs:
     needs: daemon
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: daemon-downloads
           path: downloads
@@ -101,7 +101,7 @@ jobs:
             bash desktop/macos/package.sh "downloads/agentik-darwin-$arch" "$arch" "$version" downloads
           done
           (cd downloads && shasum -a 256 Agentik-macOS-*.zip >> SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos-downloads
           path: downloads
@@ -111,8 +111,8 @@ jobs:
     needs: daemon
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: daemon-downloads
           path: downloads
@@ -130,7 +130,7 @@ jobs:
           sudo dpkg -i downloads/Agentik-linux-amd64.deb
           agentik-cli -version
           desktop-file-validate /usr/share/applications/com.agentik.desktop.desktop
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linux-desktop-downloads
           path: downloads/*.deb
@@ -147,8 +147,8 @@ jobs:
       # (use "/" for a custom domain or a <owner>.github.io user site).
       VITE_BASE: ${{ vars.MINIAPP_BASE || format('/{0}/', github.event.repository.name) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm
@@ -158,19 +158,19 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: macos-downloads
           # Resolved from the repository root, not from working-directory.
           path: ${{ env.SITE_DIR }}/${{ env.DOWNLOADS_SUBDIR }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: linux-desktop-downloads
           path: ${{ env.SITE_DIR }}/${{ env.DOWNLOADS_SUBDIR }}
       - name: Add Linux desktop checksums
         run: cd dist/downloads && sha256sum *.deb >> SHA256SUMS
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: ${{ env.SITE_DIR }}
 
@@ -182,4 +182,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

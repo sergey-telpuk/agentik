@@ -14,6 +14,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/sergey-telpuk/agentik/daemon/internal/childenv"
 )
 
 const (
@@ -121,9 +123,7 @@ func (a *AppServerAdapter) Diagnose(ctx context.Context) AgentStatus {
 func (a *AppServerAdapter) runCommand(ctx context.Context, path string, args ...string) (string, error) {
 	fullArgs := append(append([]string(nil), a.extraArgs...), args...)
 	cmd := exec.CommandContext(ctx, path, fullArgs...)
-	if len(a.extraEnv) > 0 {
-		cmd.Env = append(cmd.Environ(), a.extraEnv...)
-	}
+	cmd.Env = childenv.Filter(append(cmd.Environ(), a.extraEnv...))
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
@@ -149,9 +149,7 @@ func (a *AppServerAdapter) StartTurn(ctx context.Context, req StartTurnRequest, 
 	fullArgs := append(append([]string(nil), a.extraArgs...), "app-server", "--listen", "stdio://")
 	cmd := exec.Command(path, fullArgs...)
 	cmd.Dir = req.ProjectRoot
-	if len(a.extraEnv) > 0 {
-		cmd.Env = append(cmd.Environ(), a.extraEnv...)
-	}
+	cmd.Env = childenv.Filter(append(cmd.Environ(), a.extraEnv...))
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

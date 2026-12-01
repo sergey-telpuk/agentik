@@ -14,7 +14,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if mode := os.Getenv("AGENTIK_CLI_FIXTURE"); mode != "" {
+	if mode := os.Getenv("TEST_CLI_FIXTURE"); mode != "" {
 		for _, arg := range os.Args {
 			if arg == "--force" || strings.Contains(arg, "bypass") {
 				os.Exit(9)
@@ -54,7 +54,7 @@ func TestMain(m *testing.M) {
 				} `json:"response"`
 			}
 			_ = json.Unmarshal(scan.Bytes(), &response)
-			if response.Response.Response.Behavior != os.Getenv("AGENTIK_EXPECT_PERMISSION") {
+			if response.Response.Response.Behavior != os.Getenv("TEST_EXPECT_PERMISSION") {
 				os.Exit(6)
 			}
 		} else {
@@ -69,12 +69,12 @@ func TestMain(m *testing.M) {
 func TestClaudePermissionsAndStreaming(t *testing.T) {
 	for _, allowed := range []bool{false, true} {
 		t.Run(fmt.Sprint(allowed), func(t *testing.T) {
-			t.Setenv("AGENTIK_CLI_FIXTURE", "claude")
+			t.Setenv("TEST_CLI_FIXTURE", "claude")
 			decision := "deny"
 			if allowed {
 				decision = "allow"
 			}
-			t.Setenv("AGENTIK_EXPECT_PERMISSION", decision)
+			t.Setenv("TEST_EXPECT_PERMISSION", decision)
 			a := Adapter{ID: "claude", Binary: os.Args[0]}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
@@ -109,7 +109,7 @@ func TestClaudePermissionsAndStreaming(t *testing.T) {
 func TestCursorCompletionAndCancellation(t *testing.T) {
 	for _, mode := range []string{"cursor", "missing", "wait", "auth"} {
 		t.Run(mode, func(t *testing.T) {
-			t.Setenv("AGENTIK_CLI_FIXTURE", mode)
+			t.Setenv("TEST_CLI_FIXTURE", mode)
 			a := Adapter{ID: "cursor-agent", Binary: os.Args[0]}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()

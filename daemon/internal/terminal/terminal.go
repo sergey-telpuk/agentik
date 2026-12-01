@@ -28,6 +28,8 @@ import (
 
 	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
+
+	"github.com/sergey-telpuk/agentik/daemon/internal/childenv"
 )
 
 const (
@@ -188,7 +190,7 @@ func NewManager(cfg Config) *Manager {
 	}
 	return &Manager{
 		shell:    shell,
-		env:      append([]string(nil), env...),
+		env:      childenv.Filter(env),
 		idle:     idle,
 		logf:     logf,
 		sessions: make(map[string]*session),

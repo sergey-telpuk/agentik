@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/sergey-telpuk/agentik/daemon/internal/childenv"
 )
 
 const (
@@ -317,6 +319,7 @@ func (d *Discoverer) run(ctx context.Context, path string, args ...string) (stri
 	defer cancel()
 
 	cmd := exec.CommandContext(cctx, path, args...)
+	cmd.Env = childenv.Filter(cmd.Environ())
 	// Without WaitDelay a child that inherited the pipes could keep Wait
 	// blocked after the process was killed.
 	cmd.WaitDelay = time.Second

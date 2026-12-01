@@ -20,6 +20,7 @@ import (
 
 	"github.com/sergey-telpuk/agentik/daemon/internal/agents/codex"
 	"github.com/sergey-telpuk/agentik/daemon/internal/agents/discovery"
+	"github.com/sergey-telpuk/agentik/daemon/internal/childenv"
 )
 
 type Adapter struct{ ID, Binary string }
@@ -62,7 +63,9 @@ func (a *Adapter) Models(ctx context.Context) codex.ModelCatalog {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, a.binary(), "--list-models").Output()
+	cmd := exec.CommandContext(ctx, a.binary(), "--list-models")
+	cmd.Env = childenv.Filter(cmd.Environ())
+	out, err := cmd.Output()
 	cat := codex.ModelCatalog{Source: codex.ModelSourceLive}
 	if err == nil {
 		for _, line := range strings.Split(ansi.ReplaceAllString(string(out), ""), "\n") {
@@ -95,6 +98,7 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 	runCtx, cancel := context.WithCancel(ctx)
 	cmd := exec.CommandContext(runCtx, a.binary(), args...)
 	cmd.Dir = req.ProjectRoot
+	cmd.Env = childenv.Filter(cmd.Environ())
 	configureProcess(cmd)
 	cmd.WaitDelay = 3 * time.Second
 	var stdin io.WriteCloser

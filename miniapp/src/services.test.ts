@@ -61,3 +61,9 @@ describe("backend selection", () => {
     });
   });
 });
+
+
+it("ignores demo parameters in production", () => {
+  expect(chooseBackend("?scenario=happy", false)).toEqual({ kind: "live" });
+  expect(chooseBackend("?scenario=no_storage", false)).toEqual({ kind: "live" });
+});

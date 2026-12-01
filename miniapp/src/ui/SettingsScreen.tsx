@@ -121,7 +121,7 @@ export function SettingsScreen({ api, scenarios, onCleared, onBack }: Props) {
                 ))}
               </ul>
             )}
-            <p className="hint">The relay only forwards encrypted messages. It never sees prompts, results or keys.</p>
+            <p className="hint">The signaling relay sees connection metadata and SDP/ICE, not chat or terminal content. Application data is encrypted end to end; TURN forwards encrypted traffic.</p>
           </Section>
 
           <Section title="Local data">

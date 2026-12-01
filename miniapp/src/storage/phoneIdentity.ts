@@ -1,8 +1,8 @@
 /**
  * Long-term Noise X25519 static keypair for this phone.
  *
- * Stored ONLY in Telegram SecureStorage (preferred) or DeviceStorage. When
- * neither backend works, persistence is explicitly `unsupported` and no key is
+ * Stored ONLY in Telegram SecureStorage. When
+ * this backend is unavailable, persistence is explicitly `unsupported` and no key is
  * ever written to `localStorage`, `sessionStorage`, or `indexedDB`.
  */
 
@@ -58,7 +58,7 @@ export class PhoneIdentityStore {
 
   static async open(backends: AvailableBackends): Promise<PhoneIdentityStore> {
     const reasons: string[] = [];
-    for (const backend of [backends.secure, backends.device]) {
+    for (const backend of [backends.secure]) {
       if (backend === null) continue;
       try {
         await backend.get(PROBE_KEY);

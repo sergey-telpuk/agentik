@@ -81,10 +81,10 @@ export class TurnQuotaReached extends Error {}
  *
  * Counting issues rather than bytes is deliberate: the relay cannot see how
  * much traffic a credential goes on to carry, but it can bound how many are
- * handed out, and that is what keeps the bill predictable.
+ * handed out. A separate provider traffic quota is needed to cap the bill.
  */
 export async function countIssue(
-  storage: DurableObjectStorage,
+  storage: Pick<DurableObjectStorage, "get" | "put">,
   key: string,
   limit: number,
   windowMs: number,

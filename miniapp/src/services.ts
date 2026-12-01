@@ -36,8 +36,8 @@ export type BackendChoice =
  * A `scenario` query parameter selects the mock backend with that scenario
  * (an unknown name falls back to `happy`). Without it the app is live.
  */
-export function chooseBackend(search: string): BackendChoice {
-  return new URLSearchParams(search).has("scenario") ? { kind: "mock", scenario: readScenario(search) } : { kind: "live" };
+export function chooseBackend(search: string, development = import.meta.env.DEV): BackendChoice {
+  return development && new URLSearchParams(search).has("scenario") ? { kind: "mock", scenario: readScenario(search) } : { kind: "live" };
 }
 
 async function probe(backend: KeyValueBackend | null): Promise<StorageAvailability> {
@@ -118,46 +118,21 @@ function createLiveServices(): AppServices {
 function createMockServices(scenario: ScenarioName): AppServices {
   const runtime = createTelegramRuntime();
   const storageAllowed = scenarioData(scenario).storageAvailable;
-  const backends = createTelegramBackends(runtime);
-  // Outside Telegram there is no persistent store at all; the demo keeps pins
-  // in memory so pairing can still be shown. Inside Telegram the real
-  // SecureStorage/DeviceStorage store is used.
-  const demoMemory = storageAllowed && !runtime.isMiniApp;
-
+  // Demo mode cannot access real pairing storage, even inside Telegram.
   return {
     runtime,
-    openStore: () => {
-      if (!storageAllowed) return PinnedDeviceStore.open({ secure: null, device: null });
-      if (demoMemory) return PinnedDeviceStore.open({ secure: new DemoMemoryBackend(), device: null });
-      return PinnedDeviceStore.open(backends);
-    },
+    openStore: () => PinnedDeviceStore.open({ secure: storageAllowed ? new DemoMemoryBackend() : null, device: null }),
     now: () => Date.now(),
-    createApi: (store) =>
-      createMockApi({
-        scenario,
-        store,
-        runtime,
-        appVersion: APP_VERSION,
-        describeStorage: async () => {
-          const [secureStorage, deviceStorage] = await Promise.all([probe(backends.secure), probe(backends.device)]);
-          if (!storageAllowed) {
-            return {
-              secureStorage,
-              deviceStorage,
-              active: "none",
-              note: "Demo scenario no_storage treats Telegram storage as unavailable. Paired computers cannot be saved, and nothing is written to ordinary browser storage.",
-            };
-          }
-          if (demoMemory) {
-            return {
-              secureStorage,
-              deviceStorage,
-              active: "memory",
-              note: "Not running inside Telegram, so there is no persistent store. The demo keeps pins in memory only; they are lost on reload.",
-            };
-          }
-          return describeOpenedStore(store, backends);
-        },
+    createApi: (store) => createMockApi({
+      scenario, store, runtime, appVersion: APP_VERSION,
+      describeStorage: async () => ({
+        secureStorage: "unavailable",
+        deviceStorage: "unavailable",
+        active: storageAllowed ? "memory" : "none",
+        note: storageAllowed
+          ? "Demo data is held in memory only and never changes real computer pairings."
+          : "Demo storage is unavailable. No computer pairings are persisted.",
       }),
+    }),
   };
 }

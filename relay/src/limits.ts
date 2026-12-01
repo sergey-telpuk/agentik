@@ -85,6 +85,10 @@ export const LIMITS = {
    * Malformed or refused messages and keepalive pings do not count.
    */
   clientIdleMs: 30_000,
+  /** Signaling is only for establishment; DataChannels do not depend on it. */
+  clientLifetimeMs: 120_000,
+  maxSignalsPerClient: 256,
+  maxSignalBytesPerClient: 1024 * 1024,
   /**
    * TURN credentials one device may be issued per day.
    *
@@ -96,7 +100,7 @@ export const LIMITS = {
    * TURN credentials the relay issues per day in all.
    *
    * The relay's TURN key is billed to whoever runs it, so this is the stop
-   * that makes going over the free quota impossible rather than unlikely:
+   * that bounds credential issuance (not the resulting TURN traffic bill):
    * past it the relay reports TURN as unavailable and devices fall back to
    * direct paths and STUN.
    */

@@ -10,7 +10,7 @@ Agentik lets you use AI coding agents installed on your computer from a Telegram
 4. Open Agentik in Telegram, scan the desktop QR code, and approve the phone in the desktop application.
 5. Create a chat, choose an available agent and model, and send a message. A working folder is optional; the default is the computer user's home directory.
 
-The [web application](https://sergey-telpuk.github.io/agentik/) is intended to run inside Telegram. Persistent pairing requires supported Telegram storage: SecureStorage is preferred, with DeviceStorage as a fallback. An ordinary browser is not a replacement for the Telegram client.
+The [web application](https://sergey-telpuk.github.io/agentik/) is intended to run inside Telegram. Persistent phone identity requires Telegram SecureStorage; clients without a working SecureStorage backend cannot establish persistent access. DeviceStorage may hold non-secret computer pairing metadata, never a new phone private key. An ordinary browser is not a replacement for the Telegram client.
 
 The desktop window starts the daemon automatically. Stop/Start controls it; closing the window or quitting stops it. Agentik does not install a background service or login item. Do not run a standalone daemon alongside the desktop app with the same identity.
 
@@ -52,6 +52,8 @@ Connections use WebRTC with an authenticated Noise session. The relay provides s
 
 ## Security advantages and trust boundaries
 
+This section describes the current source implementation. Client, daemon and relay fixes only protect deployed versions that include them; a source commit is not evidence that every running component has been updated.
+
 Agentik's main security advantage is reducing the infrastructure that must be trusted with your work. Compared with a design that stores transcripts or terminates remote-control encryption on an application server, Agentik keeps its history on your computer and authenticates an encrypted connection between the phone and that computer. These are architectural benefits, not a claim that Agentik is more secure than every alternative or has passed an independent security audit.
 
 | Protection | Practical benefit |
@@ -74,9 +76,17 @@ Agentik's main security advantage is reducing the infrastructure that must be tr
 
 ### Limits of these protections
 
+The signaling service currently accepts clients that know a computer's public identifier before Noise authentication. They can learn presence and network metadata from SDP/ICE, and the daemon may send its short-lived TURN credentials while establishing a connection. Pinning protects authenticated application content; it is not pre-authentication admission control or IP-address privacy.
+
+Relay issuance is capped per device and globally across device identities. Signaling client sessions are limited to two minutes, 256 signals and 1 MiB across both directions. These limits reduce abuse, but do not prevent arbitrary data being encoded in accepted signaling payloads or guarantee a cap on TURN bandwidth costs. Provider-side traffic quotas remain necessary. Workers observability is disabled in the repository configuration; that change takes effect only after deploying the relay configuration.
+
+Agent, discovery and remote-shell subprocesses receive a filtered environment without `AGENTIK_*` variables, including TURN secrets. This prevents accidental inheritance, not deliberate access to same-user configuration files or secrets reintroduced by shell startup scripts.
+
 The current SQLite history database is not encrypted by Agentik. Desktop identity keys are written to a file with owner-only permissions (`0600` on macOS/Linux); newly created identity directories use `0700`. Keys are not held in an OS keychain or hardware-backed keystore. Disk encryption, backups and the security of the operating-system account remain separate responsibilities.
 
-Phone identity and pairing records use Telegram SecureStorage where available, or DeviceStorage otherwise. The fallback must not be interpreted as offering the same secure-storage guarantees. Neither backend protects against modified Mini App code that can read the stored values; there is no fallback to browser localStorage, sessionStorage or IndexedDB for the phone's private key.
+Phone private keys require Telegram SecureStorage. A missing or failing SecureStorage backend produces an explicit unsupported-storage error; the private-key store never falls back to DeviceStorage, localStorage, sessionStorage or IndexedDB. Non-secret pinned-computer metadata may still use DeviceStorage. SecureStorage does not protect against modified Mini App code that can read stored values.
+
+Earlier versions allowed a phone private key in DeviceStorage. The new implementation does not read or migrate that key, so affected phones need fresh pairing with a SecureStorage-capable client. Removing the fallback does not revoke a previously exposed key or erase old backups. Use **Reset access & new QR** on the computer to retire old trust before pairing again when retiring these legacy identities.
 
 A paired phone can operate agents and a terminal with the computer user's permissions. Agentik is not an operating-system sandbox, and these protections do not prevent an authorized agent or shell command from reading, changing or deleting accessible files. Compromise of either endpoint can expose plaintext and access keys.
 
@@ -103,7 +113,7 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-The `/?scenario=happy` URL uses demo data for UI development. It does not connect to a real computer or execute commands.
+In development builds, the `/?scenario=happy` URL uses demo data for UI development. Production builds ignore this parameter. Demo pairing data stays in memory, even inside Telegram. It does not connect to a real computer or execute commands.
 
 Run checks from the repository root:
 
@@ -126,6 +136,8 @@ That example targets an Apple Silicon development machine. Intel packaging needs
 ## Publication and troubleshooting
 
 Pushes to `main` trigger CI and the separate GitHub Pages workflow. The Pages workflow builds the web client, macOS packages and Linux archives, then publishes them together. A successful push alone does not mean the downloads or Mini App have updated; check the deployment workflow result. Downloaded desktop applications must be replaced with a new build to receive desktop fixes.
+
+Relay changes have a separate **Deploy relay** workflow, triggered by pushes affecting `relay/`. It validates the code, deploys the Worker and applies Durable Object migrations. Configure `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in repository Actions secrets; missing credentials fail the job rather than silently skipping deployment. The API token is exposed only to the deploy step, after installation and tests. Existing TURN provider secrets stay in the Cloudflare Worker configuration.
 
 For connection failures, check that the desktop app is running and inspect its connection log. Mobile networks may require TURN fallback. For missing agents, verify their installation and authentication under the same macOS user running Agentik. A successful connection does not imply that every agent is authenticated.
 

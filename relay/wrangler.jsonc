@@ -16,7 +16,8 @@
       {
         "name": "DEVICE",
         "class_name": "DeviceRoom"
-      }
+      },
+      { "name": "TURN_BUDGET", "class_name": "TurnBudget" }
     ]
   },
 
@@ -43,10 +44,11 @@
       // keeps no application history in it: routes live in memory and in
       // hibernation attachments only.
       "new_sqlite_classes": ["DeviceRoom"]
-    }
+    },
+    { "tag": "v2", "new_sqlite_classes": ["TurnBudget"] }
   ],
 
   "observability": {
-    "enabled": true
+    "enabled": false
   }
 }

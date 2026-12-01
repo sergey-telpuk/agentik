@@ -18,7 +18,7 @@ func TestHelperProcess(t *testing.T) {
 	if os.Getenv("GO_WANT_HELPER_PROCESS") != "1" {
 		return
 	}
-	mode := os.Getenv("AGENTIK_FAKE_CODEX_MODE")
+	mode := os.Getenv("TEST_FAKE_CODEX_MODE")
 
 	args := os.Args
 	idx := 0
@@ -242,7 +242,7 @@ func fakeAdapter(mode string) *AppServerAdapter {
 		ExtraArgs: []string{"-test.run=TestHelperProcess", "--"},
 		ExtraEnv: []string{
 			"GO_WANT_HELPER_PROCESS=1",
-			"AGENTIK_FAKE_CODEX_MODE=" + mode,
+			"TEST_FAKE_CODEX_MODE=" + mode,
 		},
 	})
 }
