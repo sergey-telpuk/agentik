@@ -463,6 +463,20 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
       });
     },
 
+    async clearHistory(computerId) {
+      return call(computerId, async (rpc): Promise<null> => {
+        await rpc.clearHistory();
+        for (const [taskId, known] of tasks) {
+          if (known.computerId === computerId) {
+            tasks.delete(taskId);
+            lastSeq.delete(taskId);
+          }
+        }
+        computerConversations.delete(computerId);
+        return null;
+      });
+    },
+
     async deleteSession(computerId, projectId, sessionId) {
       return call(computerId, async (rpc): Promise<null> => {
         await rpc.deleteSession(projectId, sessionId);

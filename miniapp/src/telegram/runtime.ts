@@ -34,6 +34,9 @@ export interface TelegramRuntime {
   watchTheme(apply: (vars: Readonly<Record<string, string>>) => void): () => void;
   /** Tells the client the UI is ready and asks for the full height. */
   ready(): void;
+  setFullscreen?(enabled: boolean): Promise<boolean>;
+  watchInsets?(apply: (values: Readonly<Record<string, string>>) => void): () => void;
+  watchFullscreen?(listener: (full: boolean) => void): () => void;
   /** Shows the native Back button while subscribed. Returns a disposer that hides it. */
   showBackButton(onBack: () => void): () => void;
 }
@@ -110,6 +113,22 @@ export function createTelegramRuntime(): TelegramRuntime {
       postEvent("web_app_ready");
       postEvent("web_app_expand");
     },
+    setFullscreen: async (enabled) => {
+      const method = enabled ? "web_app_request_fullscreen" : "web_app_exit_fullscreen";
+      if (version === null || !supports(method, version)) throw new Error("Fullscreen unsupported");
+      const result = await request(method, ["fullscreen_changed", "fullscreen_failed"], { timeout: 5000 });
+      if (!("is_fullscreen" in result)) throw new Error("Fullscreen refused");
+      return result.is_fullscreen;
+    },
+    watchInsets: apply => {
+      if (version === null || !supports("web_app_request_safe_area", version)) return () => {};
+      const safe = on("safe_area_changed", area => apply({ "--tg-safe-top": `${area.top}px`, "--tg-safe-bottom": `${area.bottom}px` }));
+      const content = on("content_safe_area_changed", area => apply({ "--tg-content-top": `${area.top}px`, "--tg-content-bottom": `${area.bottom}px` }));
+      postEvent("web_app_request_safe_area");
+      postEvent("web_app_request_content_safe_area");
+      return () => { safe(); content(); };
+    },
+    watchFullscreen: listener => on("fullscreen_changed", event => listener(event.is_fullscreen)),
     showBackButton: (onBack) => {
       if (!canBack) return () => {};
       const off = on("back_button_pressed", onBack);

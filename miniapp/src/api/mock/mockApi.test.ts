@@ -221,14 +221,15 @@ describe("tasks", () => {
     const agents = value(await api.listAgents(MAIN));
     expect(agents.map((a) => [a.id, a.status])).toEqual([
       ["codex", "available"],
-      ["claude", "unsupported"],
+      ["claude", "available"],
+      ["cursor-agent", "available"],
     ]);
     const base = { projectId: "proj_billing", agent: "codex", prompt: "Fix it" };
     expect(await api.startTask(MAIN, { ...base, model: "nope", requestId: "m1" })).toMatchObject({
       ok: false,
       error: { code: "invalid" },
     });
-    expect(await api.startTask(MAIN, { ...base, agent: "claude", requestId: "m2" })).toMatchObject({
+    expect(await api.startTask(MAIN, { ...base, agent: "unknown-agent", requestId: "m2" })).toMatchObject({
       ok: false,
       error: { code: "agent_unavailable" },
     });

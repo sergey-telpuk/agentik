@@ -469,19 +469,14 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
         version: installed ? "0.98.0" : null,
         models: installed ? MOCK_CODEX_MODELS : [],
       },
-      // Detected but not drivable yet, to show how such agents are listed.
-      ...(installed
-        ? [
-            {
-              id: "claude",
-              name: "Claude Code",
-              status: "unsupported" as const,
-              version: "2.0.0",
-              statusText: "Detected, not supported yet: approvals could not be routed to the phone.",
-              models: [],
-            },
-          ]
-        : []),
+      ...(installed ? [
+        { id: "claude", name: "Claude Code", status: "available" as const, version: "demo", models: [
+          { id: "sonnet", name: "Sonnet", description: null, isDefault: true },
+          { id: "opus", name: "Opus", description: null, isDefault: false },
+          { id: "haiku", name: "Haiku", description: null, isDefault: false },
+        ] },
+        { id: "cursor-agent", name: "Cursor Agent", status: "available" as const, version: "demo", models: [] },
+      ] : []),
     ];
   }
 
@@ -737,6 +732,16 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
       if (turns.length === 0) return fail("not_found", "No such conversation on this computer.");
       const view: SessionView = { sessionId, projectId, turns, truncated: false };
       return ok(view);
+    },
+
+    async clearHistory(computerId) {
+      const record = await session(computerId);
+      if (!record.ok) return record;
+      if ([...record.value.tasks.values()].some(t => !isFinalState(t.summary().state))) {
+        return fail("busy", "Stop all active responses on this computer before deleting its history; nothing was deleted.");
+      }
+      record.value.tasks.clear();
+      return ok(null);
     },
 
     async deleteSession(computerId, projectId, sessionId) {

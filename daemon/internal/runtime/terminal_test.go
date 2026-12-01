@@ -374,7 +374,7 @@ func TestTerminalReadResponsesFitOneFrame(t *testing.T) {
 	if tc.maxSize > secure.MaxRelayPlaintextSize || tc.maxSize+16 > secure.MaxMessageSize {
 		t.Fatalf("largest response is %d bytes, frame budget is %d", tc.maxSize, secure.MaxRelayPlaintextSize)
 	}
-	if tc.maxSize < terminal.MaxReadBytes {
-		t.Fatalf("largest response is only %d bytes; reads were not batched", tc.maxSize)
-	}
+	// PTY scheduling can deliver smaller chunks when the consumer is fast.
+	// Exact delivery and the upper frame bound above are the wire invariants;
+	// deterministic buffer batching is covered by the terminal package tests.
 }

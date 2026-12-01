@@ -1,0 +1,161 @@
+package cli
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sergey-telpuk/agentik/daemon/internal/agents/codex"
+)
+
+func TestMain(m *testing.M) {
+	if mode := os.Getenv("AGENTIK_CLI_FIXTURE"); mode != "" {
+		for _, arg := range os.Args {
+			if arg == "--force" || strings.Contains(arg, "bypass") {
+				os.Exit(9)
+			}
+		}
+		if mode == "wait" {
+			time.Sleep(time.Minute)
+			os.Exit(0)
+		}
+		if mode == "auth" {
+			fmt.Fprintln(os.Stderr, "Authentication required. private-account-details")
+			os.Exit(1)
+		}
+		if mode == "missing" {
+			fmt.Println(`{"type":"system","subtype":"init","session_id":"s1"}`)
+			os.Exit(0)
+		}
+		if mode == "claude" {
+			scan := bufio.NewScanner(os.Stdin)
+			if !scan.Scan() || !strings.Contains(scan.Text(), "initialize") {
+				os.Exit(3)
+			}
+			fmt.Println(`{"type":"control_response","response":{"request_id":"init","subtype":"success"}}`)
+			if !scan.Scan() || !strings.Contains(scan.Text(), "test prompt") {
+				os.Exit(4)
+			}
+			fmt.Println(`{"type":"system","subtype":"init","session_id":"s1"}`)
+			fmt.Println(`{"type":"control_request","request_id":"permission1","request":{"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"test.txt","content":"safe"}}}`)
+			if !scan.Scan() {
+				os.Exit(5)
+			}
+			var response struct {
+				Response struct {
+					Response struct {
+						Behavior string `json:"behavior"`
+					} `json:"response"`
+				} `json:"response"`
+			}
+			_ = json.Unmarshal(scan.Bytes(), &response)
+			if response.Response.Response.Behavior != os.Getenv("AGENTIK_EXPECT_PERMISSION") {
+				os.Exit(6)
+			}
+		} else {
+			fmt.Println(`{"type":"system","subtype":"init","session_id":"s1"}`)
+		}
+		fmt.Println(`{"type":"assistant","session_id":"s1","message":{"content":[{"type":"text","text":"reply"}]}}`)
+		fmt.Println(`{"type":"result","subtype":"success","session_id":"s1","is_error":false,"result":"reply"}`)
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+func TestClaudePermissionsAndStreaming(t *testing.T) {
+	for _, allowed := range []bool{false, true} {
+		t.Run(fmt.Sprint(allowed), func(t *testing.T) {
+			t.Setenv("AGENTIK_CLI_FIXTURE", "claude")
+			decision := "deny"
+			if allowed {
+				decision = "allow"
+			}
+			t.Setenv("AGENTIK_EXPECT_PERMISSION", decision)
+			a := Adapter{ID: "claude", Binary: os.Args[0]}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			starts, approvals := 0, 0
+			text := ""
+			active, err := a.StartTurn(ctx, codex.StartTurnRequest{ProjectRoot: t.TempDir(), Prompt: "test prompt", Model: "haiku", ThreadID: "s1"}, codex.TurnCallbacks{
+				OnStarted: func(thread, turn string) {
+					starts++
+					if thread != "s1" || turn == "" {
+						t.Error("missing IDs")
+					}
+				},
+				OnEvent: func(e codex.Event) { text += e.Text },
+				OnApproval: func(ctx context.Context, r codex.ApprovalRequest) (bool, error) {
+					approvals++
+					if r.Kind != codex.ApprovalFileChange || !strings.Contains(r.Detail, "test.txt") {
+						t.Error("wrong permission request")
+					}
+					return allowed, nil
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := active.Wait()
+			if result.Status != codex.OutcomeSucceeded || result.ResultText != "reply" || starts != 1 || approvals != 1 || text != "reply" {
+				t.Fatalf("unexpected result %+v starts=%d approvals=%d text=%q", result, starts, approvals, text)
+			}
+		})
+	}
+}
+func TestCursorCompletionAndCancellation(t *testing.T) {
+	for _, mode := range []string{"cursor", "missing", "wait", "auth"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Setenv("AGENTIK_CLI_FIXTURE", mode)
+			a := Adapter{ID: "cursor-agent", Binary: os.Args[0]}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			active, err := a.StartTurn(ctx, codex.StartTurnRequest{ProjectRoot: t.TempDir(), Prompt: "--untrusted text"}, codex.TurnCallbacks{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := codex.OutcomeSucceeded
+			if mode == "missing" {
+				want = codex.OutcomeTransportLost
+			}
+			if mode == "auth" {
+				want = codex.OutcomeFailed
+			}
+			if mode == "wait" {
+				want = codex.OutcomeCancelled
+				_ = active.Interrupt(ctx)
+			}
+			if result := active.Wait(); result.Status != want {
+				t.Fatalf("%+v want %s", result, want)
+			}
+		})
+	}
+}
+func TestInstalledClaude(t *testing.T) {
+	if os.Getenv("AGENTIK_TEST_CLAUDE") == "" {
+		t.Skip("explicit local smoke test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	a := Adapter{ID: "claude", Binary: "claude"}
+	dir := t.TempDir()
+	first, err := a.StartTurn(ctx, codex.StartTurnRequest{ProjectRoot: dir, Prompt: "Reply exactly AGENTIK_OK. Do not use any tools.", Model: "haiku"}, codex.TurnCallbacks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := first.Wait()
+	if result.Status != codex.OutcomeSucceeded || !strings.Contains(result.ResultText, "AGENTIK_OK") || result.ThreadID == "" {
+		t.Fatalf("%+v", result)
+	}
+	second, err := a.StartTurn(ctx, codex.StartTurnRequest{ProjectRoot: dir, ThreadID: result.ThreadID, Prompt: "Repeat your previous reply exactly. Do not use tools.", Model: "haiku"}, codex.TurnCallbacks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	continued := second.Wait()
+	if continued.Status != codex.OutcomeSucceeded || !strings.Contains(continued.ResultText, "AGENTIK_OK") || continued.ThreadID != result.ThreadID {
+		t.Fatalf("resume: %+v", continued)
+	}
+}

@@ -111,17 +111,18 @@ export function SessionScreen({
     };
   }, [api, computerId, projectId, sessionId]);
 
+  const sessionAgent = turns?.[0]?.agent ?? initialTurn?.agent ?? "codex";
   useEffect(() => {
     let cancelled = false;
     void api.listAgents(computerId).then((result) => {
       if (cancelled || !result.ok) return;
-      const codex = result.value.find((a) => a.id === "codex");
-      setModels(codex?.status === "available" ? (codex.models ?? []) : []);
+      const selected = result.value.find((a) => a.id === sessionAgent);
+      setModels(selected?.status === "available" ? (selected.models ?? []) : []);
     });
     return () => {
       cancelled = true;
     };
-  }, [api, computerId]);
+  }, [api, computerId, sessionAgent]);
 
   const onTask = useCallback((task: TaskSummary) => {
     setLatest((previous) => (previous[task.id] === task ? previous : { ...previous, [task.id]: task }));
@@ -169,7 +170,7 @@ export function SessionScreen({
     setRequest({ id, content });
     const result = await api.startTask(computerId, {
       projectId,
-      agent: "codex",
+      agent: sessionAgent,
       prompt: trimmed,
       requestId: id,
       sessionId,
@@ -263,7 +264,7 @@ export function SessionScreen({
             />
           )}
           <button type="submit" className="button button-primary composer-send" disabled={!canSend} aria-busy={sending}>
-            {sending ? "Sending…" : "Send"}
+            {sending ? "Sending…" : "Отправить"}
           </button>
         </div>
       </form>
@@ -276,7 +277,7 @@ export function SessionScreen({
   );
 
   return (
-    <Page title="Chat" subtitle={projectName} onBack={onBack} footer={footer} actions={onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={onOpenTerminal} aria-label="Open terminal"><span aria-hidden="true">⌘</span> Terminal</button>}>
+    <Page title="Чат" subtitle={projectName} onBack={onBack} footer={footer} actions={onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={onOpenTerminal} aria-label="Открыть терминал">Открыть терминал</button>}>
       {loadError !== null && (
         <Notice tone="bad" alert title={turns === null ? "Could not load the chat" : "Could not refresh the chat"}>
           <p>{loadError}</p>

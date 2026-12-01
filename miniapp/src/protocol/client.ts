@@ -185,6 +185,10 @@ export class AgentikRpcClient {
     return this.request("session.delete", { project_id: projectId, session_id: sessionId });
   }
 
+  clearHistory(): Promise<{ readonly cleared: boolean }> {
+    return this.request("history.clear", {});
+  }
+
   openSession(params: SessionOpenParams): Promise<SessionOpenResult> {
     const clean: Record<string, unknown> = { project_id: params.project_id };
     if (params.session_id !== undefined) clean["session_id"] = params.session_id;

@@ -1,3 +1,4 @@
+import { FolderTree } from "./FolderTree";
 import { useEffect, useId, useState } from "react";
 import { MAX_PROMPT_LENGTH, type Agent, type AgentikApi, type AgentId, type Project, type TaskSummary } from "../api/types";
 import { sentence } from "./format";
@@ -12,6 +13,8 @@ interface Props {
   readonly projectName: string;
   /** Offered as a picker when the conversation is started from the home screen. */
   readonly projects?: readonly Project[];
+  readonly onFolderSelected?: (project: Project) => void;
+  readonly onOpenTerminal?: () => void;
   readonly onProject?: (projectId: string) => void;
   readonly initialPrompt?: string;
   readonly newRequestId: () => string;
@@ -27,11 +30,15 @@ export function NewTaskScreen({
   projectName,
   projects,
   onProject,
+  onFolderSelected,
+  onOpenTerminal,
   initialPrompt = "",
   newRequestId,
   onStarted,
   onBack,
 }: Props) {
+  const [showFolders, setShowFolders] = useState(false);
+  const [choosingFolder, runChooseFolder] = useBusy();
   const [prompt, setPrompt] = useState(initialPrompt);
   const [agents, setAgents] = useState<Agent[] | null>(null);
   const [agent, setAgent] = useState<AgentId>("");
@@ -43,7 +50,6 @@ export function NewTaskScreen({
   const [request, setRequest] = useState<{ id: string; content: string } | null>(null);
   const [busy, run] = useBusy();
   const promptId = useId();
-  const projectPickerId = useId();
   const counterId = useId();
   const modelId = useId();
   const modelHintId = useId();
@@ -91,9 +97,9 @@ export function NewTaskScreen({
 
   return (
     <Page
-      title="New chat"
+      title="Новый чат"
       subtitle={projectName}
-      onBack={onBack}
+      onBack={onBack} actions={onOpenTerminal && <button type="button" className="button button-secondary" onClick={onOpenTerminal}>Открыть терминал</button>}
       footer={
         <button
           type="button"
@@ -102,7 +108,7 @@ export function NewTaskScreen({
           aria-busy={busy}
           onClick={() => void run(submit)}
         >
-          {busy ? "Connecting…" : "Send message"}
+          {busy ? "Connecting…" : "Отправить"}
         </button>
       }
     >
@@ -114,7 +120,7 @@ export function NewTaskScreen({
         }}
       >
         <div className="field">
-          <label htmlFor={promptId}>Message</label>
+          <label htmlFor={promptId}>Сообщение</label>
           <textarea
             id={promptId}
             rows={4}
@@ -133,23 +139,19 @@ export function NewTaskScreen({
           </p>
         </div>
 
-        {projects !== undefined && projects.length > 0 && onProject !== undefined && (
-          <div className="field">
-            <label htmlFor={projectPickerId}>Folder <span className="hint">· optional</span></label>
-            <select
-              id={projectPickerId}
-              className="select"
-              value={projectId}
-              onChange={(e) => onProject(e.target.value)}
-              disabled={busy}
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        {projects !== undefined && onProject !== undefined && (
+          <section className="field">
+            <h3>Рабочая папка</h3>
+            <p>{projectId === "" ? "Home — по умолчанию" : projectName}</p>
+            <p className="hint">Можно сразу начать чат. Для работы с проектом выберите его папку.</p>
+            <button type="button" className="button button-secondary" disabled={busy || choosingFolder} onClick={() => setShowFolders(v => !v)}>{showFolders ? "Скрыть папки" : "Выбрать папку"}</button>
+            {projectId !== "" && <button type="button" className="button button-ghost" disabled={busy || choosingFolder} onClick={() => onProject("")}>Использовать Home</button>}
+            {showFolders && <FolderTree api={api} computerId={computerId} busy={busy || choosingFolder} onSelect={path => void runChooseFolder(async () => {
+              const result = await api.addProject(computerId, path);
+              if (result.ok) { onFolderSelected?.(result.value); setShowFolders(false); setError(null); }
+              else setError(result.error.message);
+            })} />}
+          </section>
         )}
 
         {agents === null && error === null && <SkeletonList rows={1} label="Loading agents" />}
@@ -215,7 +217,7 @@ export function NewTaskScreen({
         )}
 
         <p className="hint">
-          {`Runs on ${computerName}${projectId === "" ? " in your home directory" : ` in ${projectName}`}. You approve sensitive operations here.`}
+          {`Runs on ${computerName}${projectId === "" ? " in your home directory" : ` in ${projectName}`}. ${agent !== "cursor-agent" ? "You approve sensitive operations here." : "Uses your installed CLI permissions. Requests needing new permission are denied; use Terminal to handle them on the computer."}`}
         </p>
 
         {error !== null && (

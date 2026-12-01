@@ -396,6 +396,8 @@ func (s *Service) HandleMessage(ctx context.Context, sess *secure.ManagedSession
 		s.handleSessionList(ctx, sess, req)
 	case "session.open":
 		s.handleSessionOpen(ctx, sess, req)
+	case "history.clear":
+		s.handleHistoryClear(ctx, sess, req)
 	case "session.delete":
 		s.handleSessionDelete(ctx, sess, req)
 	case "task.start":
@@ -660,17 +662,39 @@ func (s *Service) handleProjectAdd(ctx context.Context, sess *secure.ManagedSess
 	}
 	agent := params.Agent
 	if agent == "" {
-		agent = codex.AgentName
+		agent = "*"
 	}
-	if _, ok := s.agents[agent]; !ok {
+	if _, ok := s.agents[agent]; !ok && agent != "*" {
 		s.sendError(ctx, sess, req.RequestID, "agent_unavailable", "no adapter for agent "+agent)
 		return
 	}
+	root, err := filepath.Abs(params.Path)
+	if err == nil {
+		root, err = filepath.EvalSymlinks(root)
+	}
+	if err != nil {
+		s.sendError(ctx, sess, req.RequestID, "bad_request", "folder is not available")
+		return
+	}
+	projectID := projectIDFor(root)
+	var storedID string
+	if err := s.db.SQL().QueryRowContext(ctx, `SELECT id FROM projects WHERE path = ?`, root).Scan(&storedID); err == nil {
+		projectID = storedID
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		s.sendError(ctx, sess, req.RequestID, "internal", "failed to find the folder")
+		return
+	}
+	for _, existing := range s.projects.List() {
+		if existing.Root == root {
+			projectID = existing.ID
+			break
+		}
+	}
 
 	added, err := s.projects.Add(projects.Project{
-		ID:           projectIDFor(params.Path),
+		ID:           projectID,
 		Name:         strings.TrimSpace(params.Name),
-		Root:         params.Path,
+		Root:         root,
 		AllowedAgent: agent,
 	})
 	if err != nil {
@@ -764,12 +788,16 @@ func (s *Service) handleSessionDelete(ctx context.Context, sess *secure.ManagedS
 		s.sendError(ctx, sess, req.RequestID, "bad_request", "session_id must not be empty")
 		return
 	}
-	// The project must be one this client may use, so a session id alone never
-	// reaches a conversation outside the local project catalogue.
-	proj, err := s.resolveChatProject(ctx, params.ProjectID)
-	if err != nil {
-		s.sendError(ctx, sess, req.RequestID, "not_found", err.Error())
-		return
+	// Deletion needs the stored project identity, not a live directory permission.
+	// Removed projects keep their history and must not make chats undeletable.
+	projectID := params.ProjectID
+	if projectID == "" {
+		proj, err := s.resolveChatProject(ctx, "")
+		if err != nil {
+			s.sendError(ctx, sess, req.RequestID, "not_found", err.Error())
+			return
+		}
+		projectID = proj.ID
 	}
 
 	tx, err := s.db.SQL().BeginTx(ctx, nil)
@@ -781,7 +809,7 @@ func (s *Service) handleSessionDelete(ctx context.Context, sess *secure.ManagedS
 
 	var owner string
 	err = tx.QueryRowContext(ctx, `SELECT project_id FROM agent_sessions WHERE id = ?`, params.SessionID).Scan(&owner)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && owner != proj.ID) {
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && owner != projectID) {
 		s.sendError(ctx, sess, req.RequestID, "not_found", "unknown session")
 		return
 	}

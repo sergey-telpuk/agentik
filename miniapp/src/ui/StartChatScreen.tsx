@@ -20,6 +20,7 @@ interface Props {
   /** Where the conversation that was just started should open. */
   readonly onStarted: (computer: Computer, project: Project, task: TaskSummary) => void;
   /** The computers screen, for pairing when there is nothing to write to. */
+  readonly onOpenTerminal?: (computer: Computer, project: Project) => void;
   readonly onComputers: () => void;
   readonly onBack: () => void;
 }
@@ -47,7 +48,7 @@ type State =
   | { readonly kind: "empty" }
   | { readonly kind: "error"; readonly message: string };
 
-export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onBack }: Props) {
+export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onBack, onOpenTerminal }: Props) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -105,7 +106,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
 
   if (state.kind === "loading") {
     return (
-      <Page title="New chat" onBack={onBack}>
+      <Page title="Новый чат" onBack={onBack}>
         <SkeletonList rows={3} label="Preparing" />
       </Page>
     );
@@ -113,7 +114,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
 
   if (state.kind === "error") {
     return (
-      <Page title="New chat" onBack={onBack}>
+      <Page title="Новый чат" onBack={onBack}>
         <Notice tone="bad" alert title="Could not start">
           <p>{state.message}</p>
           <button type="button" className="button button-primary" onClick={() => {
@@ -127,7 +128,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
 
   if (state.kind === "empty") {
     return (
-      <Page title="New chat" onBack={onBack}>
+      <Page title="Новый чат" onBack={onBack}>
         <Empty
           title="Nothing to write to yet."
           action={
@@ -154,6 +155,11 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
       projectName={project.name}
       projects={projects}
       onProject={(id) => setChosen(id)}
+      onFolderSelected={selected => {
+        setState(s => s.kind === "ready" ? { ...s, target: { ...s.target, projects: [...s.target.projects.filter(p => p.id !== selected.id), selected] } } : s);
+        setChosen(selected.id);
+      }}
+      {...(onOpenTerminal ? { onOpenTerminal: () => onOpenTerminal(computer, project) } : {})}
       newRequestId={newRequestId}
       onStarted={(task) => {
         rememberLastProject(computer.id, project.id);

@@ -320,10 +320,10 @@ describe("App", () => {
     await click("agentik");
     await settle(() => has("No tasks started from this phone yet"));
     expect(container.textContent).toContain("cannot list earlier conversations yet");
-    await click("New chat");
+    await click("Новый чат");
     await settle(() => has("Version 0.160.0"));
     await type("Fix bug");
-    await click("Send message");
+    await click("Отправить");
     await settle(() => has("Closing the app does not cancel the task"));
     await settle(() => container.querySelector(".chip-label")?.textContent === "running");
     expect(container.querySelector(".chip-label")?.textContent).toBe("running");

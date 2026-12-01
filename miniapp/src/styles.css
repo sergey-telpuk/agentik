@@ -1603,3 +1603,17 @@ select.model-chip {
   .terminal-shortcut { font-size: 12px; padding-inline: 8px; }
   .chat-sub { flex-wrap: wrap; }
 }
+
+.folder-tree { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.folder-tree ul { list-style: none; padding-left: 18px; margin: 0; border-left: 1px solid var(--line); }
+.folder-tree > ul { padding-left: 0; border: 0; }
+.folder-tree-row { display: flex; align-items: center; min-height: 44px; }
+.folder-tree-name { background: none; border: none; color: var(--text); font: inherit; text-align: left; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+
+.app-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px var(--pad); padding-top: max(6px, env(safe-area-inset-top)); color: var(--hint); font-size: 13px; }
+.app-toolbar .button { min-height: 36px; font-size: 13px; }
+.app-toolbar p { flex-basis: 100%; margin: 0; }
+.terminal-shortcut { white-space: normal; }
+
+.app-toolbar { padding-top: calc(6px + max(env(safe-area-inset-top), var(--tg-safe-top, 0px)) + var(--tg-content-top, 0px)); }
+.page-footer { padding-bottom: calc(16px + max(env(safe-area-inset-bottom), var(--tg-safe-bottom, 0px)) + var(--tg-content-bottom, 0px)); }

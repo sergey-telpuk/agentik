@@ -404,6 +404,7 @@ export interface AgentikApi {
    * nothing is archived. Refused with `session_busy` while the agent is still
    * working in it.
    */
+  clearHistory(computerId: string): Promise<ApiResult<null>>;
   deleteSession(computerId: string, projectId: string, sessionId: string): Promise<ApiResult<null>>;
   startTask(computerId: string, input: StartTaskInput): Promise<ApiResult<TaskSummary>>;
   /**

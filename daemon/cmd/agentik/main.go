@@ -23,6 +23,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sergey-telpuk/agentik/daemon/internal/agents"
+	"github.com/sergey-telpuk/agentik/daemon/internal/agents/cli"
 	"github.com/sergey-telpuk/agentik/daemon/internal/agents/codex"
 	"github.com/sergey-telpuk/agentik/daemon/internal/agents/discovery"
 	"github.com/sergey-telpuk/agentik/daemon/internal/identity"
@@ -191,8 +192,13 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		home, _ := os.UserHomeDir()
 		discCfg.ExtraDirs = discovery.WellKnownDirs(home)
 	}
+	adapters := map[string]codex.Adapter{
+		codex.AgentName: codexAdapter,
+		"claude":        &cli.Adapter{ID: "claude", Binary: "claude"},
+		"cursor-agent":  &cli.Adapter{ID: "cursor-agent", Binary: "cursor-agent"},
+	}
 	catalog := agents.NewRegistry(agents.Config{
-		Adapters:   map[string]codex.Adapter{codex.AgentName: codexAdapter},
+		Adapters:   adapters,
 		Discoverer: discovery.New(discCfg),
 	})
 
@@ -320,7 +326,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 			Identity: id,
 			Pairing:  pairSvc,
 			Projects: cat,
-			Agents:   map[string]codex.Adapter{codex.AgentName: codexAdapter},
+			Agents:   adapters,
 			Catalog:  catalog,
 			Terminal: terminal.Config{Logf: logLine},
 		},
@@ -452,6 +458,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		close(lineCh)
 	}()
 
+	var localJobs sync.WaitGroup
+	defer func() { cancelRun(); localJobs.Wait() }()
 	var currentPending *pairing.PendingConfirmation
 	showPrompt := func() {
 		if currentPending != nil {
@@ -536,6 +544,23 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 				if _, err := printInvitation(runCtx, pairSvc, normalizedRelay, *pairTTL, &outMu, out); err != nil {
 					logLine("pair error: %v", err)
 				}
+			case cmd == "clear-history" || cmd == "rebuild-history":
+				localJobs.Add(1)
+				go func(rebuild bool) {
+					defer localJobs.Done()
+					logLine("History maintenance started. Device pairings and folders are kept.")
+					var err error
+					if rebuild {
+						err = hub.Runtime().RebuildHistory(runCtx)
+					} else {
+						err = hub.Runtime().ClearHistory(runCtx)
+					}
+					if err != nil {
+						logLine("History maintenance failed: %v", err)
+					} else {
+						logLine("History maintenance completed. Devices remain paired.")
+					}
+				}(cmd == "rebuild-history")
 			case cmd == "clients":
 				clients, err := pairSvc.ListTrustedClients(runCtx)
 				if err != nil {

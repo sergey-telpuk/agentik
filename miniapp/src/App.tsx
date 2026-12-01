@@ -1,3 +1,4 @@
+import { FullscreenButton } from "./ui/FullscreenButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SCENARIOS, SCENARIO_DESCRIPTION } from "./api/mock/scenarios";
 import type { AgentikApi, Computer, ConnectionState, TaskSummary } from "./api/types";
@@ -86,6 +87,9 @@ export function App({ services: provided }: Props) {
   // Created lazily and once: building the Telegram runtime touches the
   // environment, which must not happen at import time.
   const [services] = useState<AppServices>(() => provided ?? createDefaultServices());
+  useEffect(() => services.runtime.watchInsets?.(values => {
+    for (const [key, value] of Object.entries(values)) document.documentElement.style.setProperty(key, value);
+  }), [services]);
   const [ready, setReady] = useState<Ready | null>(null);
   const [stack, setStack] = useState<readonly Route[]>([HOME]);
   const [connection, setConnection] = useState<{
@@ -185,6 +189,7 @@ export function App({ services: provided }: Props) {
   return (
     <main className="app">
       <h1 className="visually-hidden">Agentik</h1>
+      <FullscreenButton runtime={services.runtime} />
       {ready?.api.backend === "mock" && (
         <p className="demo-banner">
           Demo data. No real computer, relay or agent is involved.
@@ -257,6 +262,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
     case "start_chat":
       return (
         <StartChatScreen
+          onOpenTerminal={(computer, project) => push({ name: "terminal", computer, projectId: project.id, projectName: project.name })}
           api={api}
           newRequestId={newRequestId}
           onStarted={(computer, project, task) =>
@@ -348,6 +354,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
     case "new_task":
       return (
         <NewTaskScreen
+          onOpenTerminal={() => push({ name: "terminal", computer: route.computer, projectId: route.projectId, projectName: route.projectName })}
           api={api}
           computerId={route.computer.id}
           computerName={connection?.phase === "ready" ? connection.computerName : route.computer.name}
@@ -373,7 +380,7 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
       // conversation (and issue its first RPC) until this route reconnects.
       if (connection?.phase !== "ready") {
         return (
-          <Page title="Chat" subtitle={route.projectName} onBack={back}>
+          <Page title="Чат" subtitle={route.projectName} onBack={back}>
             {connection?.phase === "failed" ? (
               <Notice tone="bad" alert title="Could not connect">
                 <p>{connection.message}</p>

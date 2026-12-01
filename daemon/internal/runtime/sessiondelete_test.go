@@ -94,3 +94,23 @@ func TestSessionDeleteRejectsUnknownAndForeignSessions(t *testing.T) {
 		t.Fatalf("got %d sessions, want the original one", len(listed.Sessions))
 	}
 }
+
+func TestSessionDeleteWorksAfterProjectRemoved(t *testing.T) {
+	adapter, _ := continuationAdapter()
+	h := newHarness(t, adapter)
+	key, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	pc := pairPhone(t, h, key)
+	view := startTurn(t, h, pc, "start", "proj-a", nil, "bbbcc")
+	removed, _ := h.call(pc, "remove", "project.remove", map[string]any{"project_id": "proj-a"})
+	if !removed.OK {
+		t.Fatalf("remove: %+v", removed.Error)
+	}
+	deleted, _ := h.call(pc, "delete", "session.delete", map[string]any{"project_id": "proj-a", "session_id": view.SessionID})
+	if !deleted.OK {
+		t.Fatalf("delete history of removed project: %+v", deleted.Error)
+	}
+	listed := listSessions(t, h, pc, "list", map[string]any{})
+	if len(listed.Sessions) != 0 {
+		t.Fatal("deleted chat remains listed")
+	}
+}

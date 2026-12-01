@@ -27,6 +27,10 @@ func loadProjects(ctx context.Context, db *storage.DB) ([]projects.Project, erro
 		if err := rows.Scan(&p.ID, &p.Name, &p.Root, &p.AllowedAgent); err != nil {
 			return nil, fmt.Errorf("read stored project: %w", err)
 		}
+		// Older UI-created folders were pinned to the only supported agent.
+		if p.AllowedAgent == "codex" {
+			p.AllowedAgent = "*"
+		}
 		out = append(out, p)
 	}
 	return out, rows.Err()

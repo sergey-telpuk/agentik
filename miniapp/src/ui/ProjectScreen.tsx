@@ -74,12 +74,12 @@ export function ProjectScreen({ api, computerId, projectId, projectName, now, on
       footer={
         onOpenTerminal === undefined ? (
           <button type="button" className="button button-primary button-block" onClick={onNewTask}>
-            New chat
+            Новый чат
           </button>
         ) : (
           <div className="button-row">
             <button type="button" className="button button-primary" onClick={onNewTask}>
-              New chat
+              Новый чат
             </button>
             <button type="button" className="button button-secondary" onClick={onOpenTerminal}>
               Terminal

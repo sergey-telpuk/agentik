@@ -119,8 +119,8 @@ func TestRunStatusListsDetectedAgents(t *testing.T) {
 	for _, want := range []string{
 		"agents:",
 		`codex         status=ready supported=true version="codex-cli 1.2.3"`,
-		`claude        status=unsupported supported=false version="2.0.0 (Claude Code)"`,
-		"not supported yet",
+		`claude        status=ready supported=true version="2.0.0 (Claude Code)"`,
+		"models=3 (static)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("status output missing %q:\n%s", want, got)

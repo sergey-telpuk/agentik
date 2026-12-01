@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let qr = NSImageView()
     private let state = NSTextField(labelWithString: "Starting…")
     private let command = NSTextField()
+    private let historySize = NSTextField(labelWithString: "")
+    private var sizeTimer: Timer?
     private var toggle: NSButton!
     private var process: Process?
     private var input: Pipe?
@@ -15,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var stdoutBuffer = Data()
     private var quitting = false
     private var invitation = ""
+    private var historyDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Agentik", isDirectory: true)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
@@ -27,9 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let editItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: ""); editItem.submenu = edit; menu.addItem(editItem)
         NSApp.mainMenu = menu
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 680), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "Agentik"
-        window.minSize = NSSize(width: 720, height: 580)
+        window.minSize = NSSize(width: 720, height: 680)
         window.delegate = self
         window.isReleasedWhenClosed = false
         let content = NSStackView(); content.orientation = .vertical; content.alignment = .leading; content.spacing = 14
@@ -68,6 +73,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         command.target = self; command.action = #selector(sendCommand)
         row.addArrangedSubview(command); row.addArrangedSubview(button("Send", #selector(sendCommand)))
         content.addArrangedSubview(row); row.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
+        let historyTitle = NSTextField(labelWithString: "История и база данных")
+        historyTitle.font = .systemFont(ofSize: 13, weight: .semibold)
+        content.addArrangedSubview(historyTitle)
+        let historyPath = NSTextField(wrappingLabelWithString: historyDirectory.appendingPathComponent("agentik.db").path)
+        historyPath.isSelectable = true
+        historyPath.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        content.addArrangedSubview(historyPath)
+        content.addArrangedSubview(historySize)
+        updateHistorySize()
+        sizeTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.updateHistorySize() }
+        historyPath.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
+        let historyActions = NSStackView(); historyActions.orientation = .horizontal; historyActions.spacing = 12
+        historyActions.addArrangedSubview(button("Удалить историю", #selector(clearHistory)))
+        historyActions.addArrangedSubview(button("Пересоздать базу", #selector(rebuildHistory)))
+        content.addArrangedSubview(historyActions)
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         start()
     }
@@ -85,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         stdoutBuffer.removeAll(); invitation = ""; qr.image = nil
         let child = Process()
         child.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/agentik-daemon")
-        child.arguments = ["-pair"]
+        child.arguments = ["-pair", "-data-dir", historyDirectory.path]
         // Finder's PATH excludes common CLI installs; do not execute shell startup files.
         var env = ProcessInfo.processInfo.environment
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -153,6 +173,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         catch { append("Could not send command: \(error.localizedDescription)\n") }
     }
     @objc private func sendCommand() { let text = command.stringValue; command.stringValue = ""; send(text) }
+    private func updateHistorySize() {
+        var total: Int64 = 0
+        for name in ["agentik.db", "agentik.db-wal", "agentik.db-shm"] {
+            if let values = try? historyDirectory.appendingPathComponent(name).resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]), let bytes = values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? values.fileSize {
+                total += Int64(bytes)
+            }
+        }
+        historySize.stringValue = "На диске (база и служебные файлы): " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+    }
+    private func confirmHistoryMaintenance(rebuild: Bool) {
+        guard process?.isRunning == true else {
+            let notice = NSAlert(); notice.messageText = "Сначала запустите Agentik"; notice.runModal(); return
+        }
+        let alert = NSAlert()
+        alert.messageText = rebuild ? "Пересоздать базу истории?" : "Удалить всю историю?"
+        alert.informativeText = "Все чаты Agentik будут удалены без возможности отмены. Привязка устройств и рабочие папки сохранятся. Если агент ещё отвечает, операция не выполнится."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Отмена")
+        alert.addButton(withTitle: rebuild ? "Пересоздать" : "Удалить")
+        if alert.runModal() == .alertSecondButtonReturn {
+            append("\nОперация выполняется в фоне. Устройства остаются подключёнными.\n")
+            send(rebuild ? "rebuild-history" : "clear-history")
+        }
+    }
+    @objc private func clearHistory() { confirmHistoryMaintenance(rebuild: false) }
+    @objc private func rebuildHistory() { confirmHistoryMaintenance(rebuild: true) }
     @objc private func newQR() { send("pair") }
     @objc private func status() { send("status") }
     @objc private func copyInvitation() {
