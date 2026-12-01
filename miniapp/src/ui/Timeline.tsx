@@ -72,16 +72,16 @@ function Body({ event }: { event: TaskEvent }) {
   }
 }
 
-function who(event: TaskEvent): string {
-  if (event.kind === "message") return event.role === "user" ? "You" : "Codex";
+function who(event: TaskEvent, agentName: string): string {
+  if (event.kind === "message") return event.role === "user" ? "You" : agentName;
   return KIND_LABEL[event.kind];
 }
 
-export const TimelineEvent = memo(function TimelineEvent({ event }: { event: TaskEvent }) {
+export const TimelineEvent = memo(function TimelineEvent({ event, agentName = "Agent" }: { event: TaskEvent; agentName?: string }) {
   return (
     <li className={`event event-${event.kind}${event.kind === "message" ? ` event-${event.role}` : ""}`}>
       <div className="event-head">
-        <span className="event-who">{who(event)}</span>
+        <span className="event-who">{who(event, agentName)}</span>
         <time className="event-time" dateTime={new Date(event.at).toISOString()}>
           {clockTime(event.at)}
         </time>
@@ -91,11 +91,11 @@ export const TimelineEvent = memo(function TimelineEvent({ event }: { event: Tas
   );
 });
 
-export function Timeline({ events }: { events: readonly TaskEvent[] }) {
+export function Timeline({ events, agentName = "Agent" }: { events: readonly TaskEvent[]; agentName?: string }) {
   return (
     <ol className="timeline" aria-label="Activity">
       {events.map((e) => (
-        <TimelineEvent key={e.seq} event={e} />
+        <TimelineEvent key={e.seq} event={e} agentName={agentName} />
       ))}
     </ol>
   );

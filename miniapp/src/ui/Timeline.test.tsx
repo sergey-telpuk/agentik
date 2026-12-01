@@ -63,7 +63,7 @@ describe("Timeline", () => {
   it("shows who produced each event and the state in words", () => {
     act(() => root.render(<Timeline events={events} />));
     const heads = [...container.querySelectorAll(".event-who")].map((e) => e.textContent);
-    expect(heads).toEqual(["You", "Codex", "Command", "File changed", "Approval requested", "Error", "State"]);
+    expect(heads).toEqual(["You", "Agent", "Command", "File changed", "Approval requested", "Error", "State"]);
     expect(container.textContent).toContain("Failed");
     expect(container.textContent).toContain("Exit code 1");
   });

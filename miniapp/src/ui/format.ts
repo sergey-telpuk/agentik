@@ -93,3 +93,7 @@ export function connectionText(state: ConnectionState | null, computerName: stri
       return { tone: "bad", label: "access ended", detail: state.message };
   }
 }
+
+export function agentLabel(id: string): string {
+  return ({ codex: "Codex", claude: "Claude Code", "cursor-agent": "Cursor Agent" } as Record<string, string>)[id] ?? id;
+}

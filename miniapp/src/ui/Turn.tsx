@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { TASK_STATE_DESCRIPTION, isFinalState } from "../api/taskState";
 import type { AgentikApi, TaskEvent, TaskResult, TaskSummary } from "../api/types";
 import { DiffView } from "./DiffView";
-import { clockTime, sentence, taskStatus } from "./format";
+import { agentLabel, clockTime, sentence, taskStatus } from "./format";
 import { Notice, StatusChip } from "./kit";
 import { Timeline } from "./Timeline";
 
@@ -94,7 +94,7 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
 
       <div className="bubble bubble-agent" role="group" aria-label="Agent reply">
         <div className="bubble-head">
-          <span className="bubble-sender">Codex</span>
+          <span className="bubble-sender">{agentLabel(task.agent)}</span>
           {/* A small chip while the turn runs. A turn that succeeded needs none; the reply speaks for itself.
               Other endings keep their chip, because "cancelled" has no other sign in the bubble. */}
           {task.state !== "succeeded" && <StatusChip tone={status.tone} label={status.label} pulse={status.pulse} />}
@@ -111,12 +111,12 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
           </div>
         )}
 
-        {!final && progress.length > 0 && <Timeline events={progress} />}
+        {!final && progress.length > 0 && <Timeline events={progress} agentName={agentLabel(task.agent)} />}
 
         {final && progress.length > 0 && (
           <details className="bubble-steps">
             <summary>{`Show steps (${progress.length})`}</summary>
-            <Timeline events={progress} />
+            <Timeline events={progress} agentName={agentLabel(task.agent)} />
           </details>
         )}
 

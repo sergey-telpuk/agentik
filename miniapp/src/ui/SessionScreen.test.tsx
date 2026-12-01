@@ -102,7 +102,7 @@ function harness(turns: TaskSummary[], results: Record<string, TaskResult>, agen
       counter += 1;
       const id = `new-${counter}`;
       results[id] = result(id, "succeeded", `reply ${counter}`);
-      return ok(turn(id, input.prompt, "succeeded", 10 + counter));
+      return ok({ ...turn(id, input.prompt, "succeeded", 10 + counter), agent: input.agent });
     },
     cancelTask: (_computer: string, taskId: string) => ok(turn(taskId, "x", "cancel_requested", 0)),
     respondApproval: () => ok({ approvalId: "a", decision: "approve" as const }),
@@ -183,6 +183,15 @@ async function send(): Promise<void> {
 }
 
 describe("SessionScreen", () => {
+  it.each([["claude", "Claude Code"], ["cursor-agent", "Cursor Agent"]])("keeps %s for the reply label and follow-up", async (agent, name) => {
+    const h = harness([{ ...turn("t1", "hello", "succeeded", 0), agent }], { t1: result("t1", "succeeded", "answer") }, [{ id: agent, name, status: "available", version: "1", models: [] }]);
+    await render(h);
+    expect(container.querySelector(".bubble-sender")?.textContent).toBe(name);
+    await typeMessage("continue");
+    await send();
+    expect(h.started[0]?.agent).toBe(agent);
+    expect([...container.querySelectorAll(".bubble-sender")].map(el => el.textContent)).toEqual([name, name]);
+  });
   it("renders the turns of a session in order, as user and agent bubbles", async () => {
     const h = harness(
       [turn("t1", "first question", "succeeded", 0), turn("t2", "second question", "succeeded", 5)],

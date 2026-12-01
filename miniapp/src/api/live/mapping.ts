@@ -76,7 +76,7 @@ export function taskSummaryFromView(view: TaskView, lastSeq: number): TaskSummar
     id: view.task_id,
     projectId: view.project_id,
     sessionId: view.session_id,
-    agent: "codex",
+    agent: view.agent,
     prompt: view.prompt,
     ...(view.model === undefined || view.model === "" ? {} : { model: view.model }),
     state: taskStateOf(view.state),
@@ -357,7 +357,7 @@ export function conversationFromSession(item: SessionSummary): ConversationSumma
   return {
     sessionId: item.session_id,
     projectId: item.project_id,
-    agent: "codex",
+    agent: item.agent,
     title,
     latestState: taskStateOf(item.latest_state),
     turns,

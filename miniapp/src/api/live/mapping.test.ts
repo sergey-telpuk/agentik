@@ -3,6 +3,7 @@ import { RpcClientClosedError, RpcError, RpcTimeoutError } from "../../protocol/
 import type { SessionEventView, TaskView } from "../../protocol/messages";
 import {
   agentsFromInfo,
+  conversationFromSession,
   apiErrorFrom,
   changesFromDiff,
   taskResultFromView,
@@ -32,6 +33,10 @@ function event(kind: SessionEventView["kind"], payload: Record<string, unknown>,
 }
 
 describe("live mapping", () => {
+  it.each(["claude", "cursor-agent", "codex"])("keeps %s as the agent for turns and restored conversations", (agent) => {
+    expect(taskSummaryFromView(view({ agent }), 0).agent).toBe(agent);
+    expect(conversationFromSession({ session_id: "s", project_id: "p", agent, created_at: 1, updated_at: 2, title: "Hello", turn_count: 1, latest_state: "succeeded" })?.agent).toBe(agent);
+  });
   it("converts task views from Unix seconds and treats unknown states as an unknown outcome", () => {
     const summary = taskSummaryFromView(
       view({
