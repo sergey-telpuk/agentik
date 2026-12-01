@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let computerName = NSTextField()
     private let connections = NSStackView()
     private var connectionsSnapshot = ""
-    private let historySize = NSTextField(labelWithString: "")
+    private let historySize = NSTextField(wrappingLabelWithString: "")
     private var sizeTimer: Timer?
     private var toggle: NSButton!
     private var process: Process?
@@ -105,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         historyPath.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         content.addArrangedSubview(historyPath)
         content.addArrangedSubview(historySize)
+        historySize.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
         updateHistorySize()
         let refreshTimer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in self?.updateHistorySize(); self?.send("connections") }
         RunLoop.main.add(refreshTimer, forMode: .common)
@@ -206,13 +207,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     @objc private func sendCommand() { let text = command.stringValue; command.stringValue = ""; send(text) }
     private func updateHistorySize() {
-        var total: Int64 = 0
-        for name in ["agentik.db", "agentik.db-wal", "agentik.db-shm"] {
-            if let values = try? historyDirectory.appendingPathComponent(name).resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]), let bytes = values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? values.fileSize {
-                total += Int64(bytes)
-            }
+        func allocatedBytes(_ name: String) -> Int64 {
+            guard let values = try? historyDirectory.appendingPathComponent(name).resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]),
+                  let bytes = values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? values.fileSize else { return 0 }
+            return Int64(bytes)
         }
-        historySize.stringValue = "Disk usage: " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file) + " (database and journal; device settings are kept)"
+        func size(_ bytes: Int64) -> String {
+            ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        }
+        let database = allocatedBytes("agentik.db")
+        let journal = allocatedBytes("agentik.db-wal")
+        let sharedMemory = allocatedBytes("agentik.db-shm")
+        historySize.stringValue = "Database: \(size(database)) · Working journal: \(size(journal))\nTotal on disk: \(size(database + journal + sharedMemory)). Includes device settings; the journal can grow with no chats."
+        historySize.toolTip = "The database includes device pairings and folders. The working journal grows during normal use, even when chat history is empty. Total includes SQLite shared memory."
     }
     private func confirmHistoryMaintenance(rebuild: Bool) {
         guard process?.isRunning == true else {
