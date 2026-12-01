@@ -4,10 +4,11 @@ import (
 	"context"
 	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/json"
 	"testing"
 )
 
-func TestHistoryClearPreservesPairingAndProjects(t *testing.T) {
+func TestHistoryClearPreservesPairingAndRemovesFolders(t *testing.T) {
 	adapter, _ := continuationAdapter()
 	h := newHarness(t, adapter)
 	key, _ := ecdh.X25519().GenerateKey(rand.Reader)
@@ -38,7 +39,7 @@ func TestHistoryClearPreservesPairingAndProjects(t *testing.T) {
 			t.Fatalf("clear: %+v", resp.Error)
 		}
 	}
-	for _, table := range []string{"agent_sessions", "tasks", "commands", "events", "approvals"} {
+	for _, table := range []string{"agent_sessions", "tasks", "commands", "events", "approvals", "projects"} {
 		var count int
 		if err := h.db.SQL().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM "+table).Scan(&count); err != nil {
 			t.Fatal(err)
@@ -47,10 +48,14 @@ func TestHistoryClearPreservesPairingAndProjects(t *testing.T) {
 			t.Fatalf("%s retained %d records", table, count)
 		}
 	}
-	// An authenticated request and a new response still work on the same connection.
-	startTurn(t, h, pc, "after-clear", "proj-a", nil, "new chat")
-	if got := listSessions(t, h, pc, "after-list", map[string]any{}); len(got.Sessions) != 1 {
-		t.Fatal("cannot use chat after clearing")
+	// The same authenticated connection works, but its saved folders are gone.
+	resp, _ := h.call(pc, "folders-after-clear", "project.list", map[string]any{})
+	if !resp.OK {
+		t.Fatalf("pairing lost: %+v", resp.Error)
+	}
+	encoded, _ := json.Marshal(resp.Result)
+	if string(encoded) != `{"projects":[]}` {
+		t.Fatalf("folders survived: %s", resp.Result)
 	}
 }
 
@@ -66,5 +71,9 @@ func TestRebuildHistoryKeepsTrustedConnection(t *testing.T) {
 	if got := listSessions(t, h, pc, "list-empty", map[string]any{}); len(got.Sessions) != 0 {
 		t.Fatal("history survived rebuild")
 	}
-	startTurn(t, h, pc, "after", "proj-a", nil, "paired phone still works")
+	resp, _ := h.call(pc, "folders-after-rebuild", "project.list", map[string]any{})
+	encoded, _ := json.Marshal(resp.Result)
+	if !resp.OK || string(encoded) != `{"projects":[]}` {
+		t.Fatalf("rebuild did not keep pairing with empty folders: %+v", resp)
+	}
 }

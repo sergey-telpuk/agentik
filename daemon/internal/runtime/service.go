@@ -99,6 +99,7 @@ func (w *approvalWaiter) resolve(decision bool) {
 // Service coordinates projects, sessions, tasks, approvals, events, and
 // startup crash recovery on the local computer.
 type Service struct {
+	maintenanceMu    sync.RWMutex
 	displayName      func() string
 	db               *storage.DB
 	identity         *identity.Identity
@@ -383,6 +384,13 @@ func (s *Service) HandleMessage(ctx context.Context, sess *secure.ManagedSession
 	}
 
 	_, _ = s.db.SQL().ExecContext(ctx, `UPDATE trusted_clients SET last_seen_at = ? WHERE id = ?`, s.now().Unix(), client.ID)
+
+	// Keep folder/session changes atomic with clearing the database and catalogue.
+	switch req.Method {
+	case "project.list", "project.add", "project.remove", "session.list", "session.open", "session.delete", "task.start":
+		s.maintenanceMu.RLock()
+		defer s.maintenanceMu.RUnlock()
+	}
 
 	switch req.Method {
 	case "project.list":

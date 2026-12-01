@@ -554,7 +554,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 				localJobs.Add(1)
 				go func(rebuild bool) {
 					defer localJobs.Done()
-					logLine("History maintenance started. Device pairings and folders are kept.")
+					logLine("History maintenance started. Device pairings are kept. Chats and saved folder entries are deleted.")
 					var err error
 					if rebuild {
 						err = hub.Runtime().RebuildHistory(runCtx)

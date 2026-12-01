@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Agent, AgentikApi, Computer, ConnectionState, Project } from "../api/types";
-import { CONNECTION_STEPS, connectionText, sentence, shortId } from "./format";
+import { CONNECTION_STEPS, connectionText, sentence } from "./format";
 import { ConfirmDialog, Empty, Notice, Page, Section, SettingsButton, SkeletonList, StatusChip } from "./kit";
 
 interface Props {
@@ -57,23 +57,30 @@ export function ComputerScreen({ api, computer, connection, onRetry, onForget, o
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    void Promise.all([api.listProjects(computer.id), api.listAgents(computer.id)]).then(([projects, agents]) => {
+    const refresh = () => { void Promise.all([api.listProjects(computer.id), api.listAgents(computer.id)]).then(([projects, agents]) => {
       if (cancelled) return;
       if (!projects.ok) setLoaded({ kind: "error", message: sentence(projects.error.message) });
       else if (!agents.ok) setLoaded({ kind: "error", message: sentence(agents.error.message) });
       else setLoaded({ kind: "ready", projects: projects.value, agents: agents.value });
-    });
+    }); };
+    refresh();
+    const timer = setInterval(() => {
+      void api.listProjects(computer.id).then((projects) => {
+        if (cancelled || !projects.ok) return;
+        setLoaded((previous) => previous.kind === "ready" ? { ...previous, projects: projects.value } : previous);
+      });
+    }, 2000);
     return () => {
+      clearInterval(timer);
       cancelled = true;
     };
   }, [api, computer.id, ready]);
 
   const text = connectionText(connection, name);
   const inProgress = connection === null || !["ready", "failed", "revoked"].includes(connection.phase);
-  const codex = loaded.kind === "ready" ? loaded.agents.find((a) => a.id === "codex") : undefined;
 
   return (
-    <Page title={name} subtitle={shortId(computer.id)} onBack={onBack} actions={<SettingsButton onClick={onSettings} />}>
+    <Page title={name} subtitle="Computer settings" onBack={onBack} actions={<SettingsButton onClick={onSettings} />}>
       <div className={`connection connection-${text.tone}`} aria-live="polite">
         <div className="connection-head">
           <StatusChip tone={text.tone} label={text.label} pulse={inProgress} />
@@ -106,17 +113,19 @@ export function ComputerScreen({ api, computer, connection, onRetry, onForget, o
         <p className="hint">An unreachable computer means neither success nor a stopped task. Nothing new is accepted until it is back.</p>
       )}
 
+      {ready && loaded.kind === "ready" && (
+        <Section title="Installed agents">
+          <div className="button-row">{loaded.agents.map((agent) => <AgentBadge key={agent.id} agent={agent} />)}</div>
+          <p className="hint">Choose an agent and model when starting a chat.</p>
+        </Section>
+      )}
       {ready && (
-        <Section title="Projects" aside={codex !== undefined ? <AgentBadge agent={codex} /> : undefined}>
-          {loaded.kind === "loading" && <SkeletonList rows={3} label="Loading projects" />}
+        <Section title="Saved folders">
+          <p className="hint">Working folders on this computer. Clearing all data removes these entries, not the files on disk.</p>
+          {loaded.kind === "loading" && <SkeletonList rows={3} label="Loading folders" />}
           {loaded.kind === "error" && (
             <Notice tone="bad" alert>
               <p>{loaded.message}</p>
-            </Notice>
-          )}
-          {loaded.kind === "ready" && codex !== undefined && codex.status !== "available" && (
-            <Notice tone="warn" title={codex.status === "not_installed" ? "Codex is not installed" : "Codex is not signed in"}>
-              <p>Install Codex on the computer and sign in there. New chats cannot start until then.</p>
             </Notice>
           )}
           {loaded.kind === "ready" && loaded.projects.length === 0 && (
@@ -140,7 +149,7 @@ export function ComputerScreen({ api, computer, connection, onRetry, onForget, o
                       <span className="card-title">{p.name}</span>
                       {p.activeTasks > 0 && <StatusChip tone="info" label={`${p.activeTasks} active`} pulse />}
                     </span>
-                    <span className="card-meta mono">{p.id}</span>
+                    {p.path && <span className="card-meta mono folder-full-path">{p.path}</span>}
                   </button>
                 </li>
               ))}

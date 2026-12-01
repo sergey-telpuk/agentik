@@ -283,7 +283,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
         </Empty>
       )}
 
-      {readyIds.length > 0 && <button type="button" className="button button-ghost" disabled={deleting || clearing} onClick={() => setPendingClear(computers?.filter(c => readyIds.includes(c.id)) ?? [])}>{clearing ? "Deleting history…" : "Delete all history"}</button>}
+      {readyIds.length > 0 && <button type="button" className="button button-ghost" disabled={deleting || clearing} onClick={() => setPendingClear(computers?.filter(c => readyIds.includes(c.id)) ?? [])}>{clearing ? "Clearing data…" : "Clear all data"}</button>}
       {clearMessage !== null && <Notice tone="info" title="History deleted"><p>{clearMessage}</p></Notice>}
       {deleteError !== null && <Notice tone="bad" alert title="Deletion could not be completed"><p>{deleteError}</p><button className="button button-ghost" type="button" onClick={() => setDeleteError(null)}>Dismiss</button></Notice>}
       {rows.length > 0 && <label className="chat-search"><span className="visually-hidden">Search chats</span><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search chats" /></label>}
@@ -335,10 +335,10 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
       )}
 
       {pendingClear !== null && (
-        <ConfirmDialog title="Delete all history?" confirmLabel="Delete all history" destructive busy={clearing}
+        <ConfirmDialog title="Clear all data?" confirmLabel="Clear all data" destructive busy={clearing}
           onConfirm={() => void runClear(confirmClear)} onCancel={() => setPendingClear(null)}>
           <p>Delete every Agentik chat and message on {pendingClear.map(c => c.name).join(", ")}, including chats outside the current search. This cannot be undone.</p>
-          <p>Offline computers are not affected. Stop active responses first. Computer pairings and folders are kept. Installed agents may keep their own history.</p>
+          <p>Offline computers are not affected. Stop active responses first. Saved folder entries are also deleted. Computer pairings and files on disk are kept. Installed agents may keep their own history.</p>
         </ConfirmDialog>
       )}
       {pendingDelete !== null && (

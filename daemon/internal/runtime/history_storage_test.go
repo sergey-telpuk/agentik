@@ -57,7 +57,7 @@ func TestClearHistoryReclaimsDiskWithoutClosingDatabase(t *testing.T) {
 	if err := db.SQL().QueryRowContext(ctx, `SELECT COUNT(*) FROM projects`).Scan(&projects); err != nil {
 		t.Fatal(err)
 	}
-	if history != 0 || projects != 1 {
+	if history != 0 || projects != 0 {
 		t.Fatalf("history=%d projects=%d", history, projects)
 	}
 	if err := svc.RebuildHistory(ctx); err != nil {

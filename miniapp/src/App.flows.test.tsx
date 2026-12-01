@@ -218,13 +218,16 @@ describe("App flows on mock data", () => {
     expect(container.textContent).not.toContain("Home Linux box");
   });
 
-  it("shows projects by name and id only after the secure session is ready", async () => {
+  it("shows saved folders and all agents after connecting, without technical ids", async () => {
     await render("happy");
     await click("Work MacBook");
     expect(container.textContent).toContain("connecting");
     expect(container.textContent).not.toContain("proj_agentik");
     await advance(3000);
-    expect(container.textContent).toContain("proj_agentik");
+    expect(container.textContent).not.toContain("proj_agentik");
+    expect(container.textContent).toContain("Saved folders");
+    expect(container.textContent).toContain("Claude Code");
+    expect(container.textContent).toContain("Cursor Agent");
     expect(container.textContent).toContain("Billing service");
   });
 

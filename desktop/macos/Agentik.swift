@@ -112,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         sizeTimer = refreshTimer
         historyPath.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
         let historyActions = NSStackView(); historyActions.orientation = .horizontal; historyActions.spacing = 12
-        historyActions.addArrangedSubview(button("Delete history", #selector(clearHistory)))
+        historyActions.addArrangedSubview(button("Clear all data", #selector(clearHistory)))
         historyActions.addArrangedSubview(button("Rebuild database", #selector(rebuildHistory)))
         content.addArrangedSubview(historyActions)
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
@@ -226,8 +226,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let notice = NSAlert(); notice.messageText = "Start Agentik first"; notice.runModal(); return
         }
         let alert = NSAlert()
-        alert.messageText = rebuild ? "Rebuild history database?" : "Delete all history?"
-        alert.informativeText = "All Agentik chats will be permanently deleted. Paired devices and working folders will be kept. This operation cannot run while an agent is responding."
+        alert.messageText = rebuild ? "Rebuild history database?" : "Clear all data?"
+        alert.informativeText = "All Agentik chats will be permanently deleted. Saved folder entries will also be deleted. Paired devices and files on disk will be kept. This operation cannot run while an agent is responding."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: rebuild ? "Rebuild" : "Delete")

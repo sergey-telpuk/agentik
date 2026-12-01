@@ -741,6 +741,7 @@ export function createMockApi(options: MockApiOptions): AgentikApi {
         return fail("busy", "Stop all active responses on this computer before deleting its history; nothing was deleted.");
       }
       record.value.tasks.clear();
+      record.value.projects = [];
       return ok(null);
     },
 

@@ -11,8 +11,10 @@ import (
 var ErrHistoryBusy = errors.New("stop active responses before deleting history; nothing was deleted")
 
 // ClearHistory atomically removes Agentik transcripts, including sessions in
-// removed folders. Device identities, trusted clients and projects survive.
+// removed folders. Device identities and trusted clients survive; saved folder entries do not.
 func (s *Service) ClearHistory(ctx context.Context) error {
+	s.maintenanceMu.Lock()
+	defer s.maintenanceMu.Unlock()
 	tx, err := s.db.SQL().BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -25,13 +27,18 @@ func (s *Service) ClearHistory(ctx context.Context) error {
 	if active > 0 {
 		return ErrHistoryBusy
 	}
-	for _, query := range []string{`DELETE FROM approvals`, `DELETE FROM events`, `DELETE FROM commands`, `DELETE FROM tasks`, `DELETE FROM agent_sessions`} {
+	for _, query := range []string{`DELETE FROM approvals`, `DELETE FROM events`, `DELETE FROM commands`, `DELETE FROM tasks`, `DELETE FROM agent_sessions`, `DELETE FROM projects`} {
 		if _, err := tx.ExecContext(ctx, query); err != nil {
 			return err
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return err
+	}
+	if s.projects != nil {
+		for _, project := range s.projects.List() {
+			s.projects.Remove(project.ID)
+		}
 	}
 	return s.compactHistory(ctx)
 }
