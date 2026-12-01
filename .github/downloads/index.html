@@ -12,8 +12,9 @@
 </style>
 </head>
 <body>
-<h1>Agentik for macOS</h1>
-<p>Version: <code>@VERSION@</code> · macOS 13 or later</p>
+<h1>Agentik downloads</h1>
+<p>Version: <code>@VERSION@</code></p>
+<h2>macOS 13 or later</h2>
 <ul>
   <li><a href="Agentik-macOS-arm64.zip">Download Agentik for Apple Silicon</a> — M1 and later</li>
   <li><a href="Agentik-macOS-amd64.zip">Download Agentik for Intel</a></li>
@@ -30,6 +31,15 @@ Closing the window stops Agentik. Your pairings and chats remain saved.</p>
 <p><strong>First launch:</strong> this build is not Developer ID signed or notarized.
 If macOS blocks it, use System Settings → Privacy &amp; Security → Open Anyway
 only if you trust this download. No Terminal commands are needed.</p>
+<h2>Linux</h2>
+<ul>
+  <li><a href="Agentik-linux-amd64.tar.gz">Download Agentik for Linux x86-64</a></li>
+  <li><a href="Agentik-linux-arm64.tar.gz">Download Agentik for Linux ARM64</a></li>
+</ul>
+<p>The Linux package runs in a terminal; the native graphical window is currently macOS-only.</p>
+<pre>tar -xzf Agentik-linux-amd64.tar.gz
+./agentik -pair</pre>
+<p>Use the ARM64 archive on ARM machines. Scan the printed QR, then approve the phone locally with <code>y</code>. Stop with Ctrl+C. State is stored under <code>$XDG_CONFIG_HOME/agentik</code> (default <code>~/.config/agentik</code>).</p>
 <h2>More downloads</h2>
 <ul>
   <li><a href="SHA256SUMS">SHA256 checksums</a></li>

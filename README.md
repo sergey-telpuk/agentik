@@ -14,6 +14,12 @@ The [web application](https://sergey-telpuk.github.io/agentik/) is intended to r
 
 The desktop window starts the daemon automatically. Stop/Start controls it; closing the window or quitting stops it. Agentik does not install a background service or login item. Do not run a standalone daemon alongside the desktop app with the same identity.
 
+## Linux
+
+CI also publishes [Linux downloads](https://sergey-telpuk.github.io/agentik/downloads/) for x86-64 (`amd64`) and ARM64. Extract the matching `Agentik-linux-*.tar.gz` archive and run `./agentik -pair` in a terminal. Approve the phone locally after scanning the printed QR code. Stop with Ctrl+C.
+
+Linux currently has a terminal-based host; the native desktop window is macOS-only. Agentik state is stored in `$XDG_CONFIG_HOME/agentik`, defaulting to `~/.config/agentik`. Install and authenticate agent CLIs under the account running Agentik. CI tests the daemon on Linux and smoke-tests the built x86-64 executable; ARM64 binaries are cross-compiled.
+
 ## Chats and terminal
 
 The main navigation is organized around chats, not projects. A chat belongs to one computer, agent, and working folder. Models offered by that agent can be changed for the next message, including while a reply is running. Changing the picker does not change an already running reply. To use another agent, create another chat.
@@ -82,7 +88,7 @@ That example targets an Apple Silicon development machine. Intel packaging needs
 
 ## Publication and troubleshooting
 
-Pushes to `main` trigger CI and the separate GitHub Pages workflow. The Pages workflow builds the web client and macOS packages, then publishes them together. A successful push alone does not mean the downloads or Mini App have updated; check the deployment workflow result. Downloaded desktop applications must be replaced with a new build to receive desktop fixes.
+Pushes to `main` trigger CI and the separate GitHub Pages workflow. The Pages workflow builds the web client, macOS packages and Linux archives, then publishes them together. A successful push alone does not mean the downloads or Mini App have updated; check the deployment workflow result. Downloaded desktop applications must be replaced with a new build to receive desktop fixes.
 
 For connection failures, check that the desktop app is running and inspect its connection log. Mobile networks may require TURN fallback. For missing agents, verify their installation and authentication under the same macOS user running Agentik. A successful connection does not imply that every agent is authenticated.
 

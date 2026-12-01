@@ -32,3 +32,16 @@ Advanced: standalone daemon
 agentik-darwin-arm64 and agentik-darwin-amd64 remain available for terminal
 users. Make the chosen file executable with chmod +x, then run it. Use -h
 for options. These are not the graphical application.
+
+Linux (x86-64 and ARM64)
+------------------------
+Download Agentik-linux-amd64.tar.gz for x86-64 or
+Agentik-linux-arm64.tar.gz for ARM64. Extract the archive, open a terminal
+in that folder, and run ./agentik -pair. Scan the printed QR code and approve
+the phone locally with y. Ctrl+C stops the process. Install and authenticate
+your chosen agent CLI under the same Linux account first.
+
+The executable is built by CI with CGO disabled. Linux currently uses the
+terminal interface, not the macOS graphical window. State is stored in
+$XDG_CONFIG_HOME/agentik, defaulting to ~/.config/agentik. Working folders,
+chats, agent selection and remote terminal are served by the same daemon.
