@@ -93,6 +93,13 @@ export function SessionScreen({
   const [stopping, runStop] = useBusy();
   const autoOpened = useRef(new Set<string>());
   const stick = useRef(true);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+  }, [draft]);
   const composerId = useId();
   const counterId = useId();
 
@@ -241,6 +248,7 @@ export function SessionScreen({
           Message to the agent
         </label>
         <textarea
+          ref={inputRef}
           id={composerId}
           className="composer-input"
           rows={1}
@@ -266,12 +274,13 @@ export function SessionScreen({
               ariaLabel="Model for the next message"
             />
           )}
-          <button type="submit" className="button button-primary composer-send" disabled={!canSend} aria-busy={sending}>
-            {sending ? "Sending…" : "Send"}
-          </button>
         </div>
+        <button type="submit" className="button button-primary composer-send" disabled={!canSend} aria-busy={sending}>
+          <span className="visually-hidden">{sending ? "Sending…" : "Send"}</span>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
       </form>
-      <p id={counterId} className={tooLong ? "hint hint-bad" : "hint"}>
+      <p id={counterId} className={tooLong ? "hint hint-bad" : trimmed.length >= MAX_PROMPT_LENGTH * 0.9 ? "hint" : "visually-hidden"}>
         {active !== null
           ? "The agent is replying. You can choose a model now for your next message."
           : `${trimmed.length} / ${MAX_PROMPT_LENGTH} characters`}
@@ -306,7 +315,7 @@ export function SessionScreen({
       )}
       {active !== null && (
         <p className="hint keep-running">
-          You can close the app. Your agent keeps working on the computer.
+          Continues on your computer.
         </p>
       )}
 

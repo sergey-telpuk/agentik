@@ -256,10 +256,12 @@ describe("SessionScreen", () => {
     await typeMessage("next message");
     expect(sendButton().disabled).toBe(true);
     expect(container.textContent).toContain("The agent is replying");
-    expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("running");
+    expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Thinking…");
+    expect(container.querySelector(".broccoli-spinner")).not.toBeNull();
+    expect(container.querySelector("details[open]")).toBeNull();
     // Stopping stays available inside the conversation.
     expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Stop response")).toBe(true);
-    expect(container.textContent?.match(/You can close the app\. Your agent keeps working on the computer\./g)).toHaveLength(1);
+    expect(container.textContent?.match(/Continues on your computer\./g)).toHaveLength(1);
 
     // Submitting by keyboard does not bypass the disabled button.
     await act(async () => {

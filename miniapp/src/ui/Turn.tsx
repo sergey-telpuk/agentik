@@ -1,3 +1,4 @@
+import { BroccoliSpinner } from "./BroccoliSpinner";
 import { BrandIcon } from "./BrandIcon";
 /**
  * One turn of a conversation: the user's message and the agent's reply.
@@ -9,7 +10,7 @@ import { BrandIcon } from "./BrandIcon";
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { TASK_STATE_DESCRIPTION, isFinalState } from "../api/taskState";
+import { isFinalState } from "../api/taskState";
 import type { AgentikApi, TaskEvent, TaskResult, TaskSummary } from "../api/types";
 import { DiffView } from "./DiffView";
 import { agentLabel, clockTime, sentence, taskStatus } from "./format";
@@ -79,6 +80,14 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
   const reply = result?.output ?? "";
   const progress = useMemo(() => progressOf(events, reply), [events, reply]);
   const pending = task.pendingApproval;
+  const latestActivity = [...progress].reverse().find(event => event.kind === "command" || event.kind === "file_change" || event.kind === "message");
+  const thinking = task.state === "running" && latestActivity === undefined;
+  const activityText = latestActivity?.kind === "command" ? `Command: ${latestActivity.command}`
+    : latestActivity?.kind === "file_change" ? `Updated ${latestActivity.path}`
+    : latestActivity?.kind === "message" ? latestActivity.text : null;
+  const activeLabel = task.state === "accepted" ? "Queued"
+    : task.state === "starting" ? "Starting agent…"
+    : thinking ? "Thinking…" : task.state === "running" ? "Working…" : status.label;
 
   async function copy(text: string): Promise<void> {
     setCopied((await copyText(text)) ? "copied" : "failed");
@@ -98,10 +107,10 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
           <span className="bubble-sender brand-label"><BrandIcon name={task.agent} />{agentLabel(task.agent)}</span>
           {/* A small chip while the turn runs. A turn that succeeded needs none; the reply speaks for itself.
               Other endings keep their chip, because "cancelled" has no other sign in the bubble. */}
-          {task.state !== "succeeded" && <StatusChip tone={status.tone} label={status.label} pulse={status.pulse} />}
+          {task.state === "running" ? <span className="chip chip-info thinking-status" role="status"><BroccoliSpinner /><span className="chip-label">{activeLabel}</span></span> : task.state !== "succeeded" && <StatusChip tone={status.tone} label={activeLabel} pulse={status.pulse} />}
         </div>
 
-        {!final && <p className="hint bubble-detail">{TASK_STATE_DESCRIPTION[task.state]}</p>}
+        {!final && activityText && <p className="hint bubble-detail clamp-2" role="status">{activityText}</p>}
 
         {pending !== null && (
           <div className="attention-row">
@@ -112,9 +121,7 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
           </div>
         )}
 
-        {!final && progress.length > 0 && <Timeline events={progress} agentName={agentLabel(task.agent)} />}
-
-        {final && progress.length > 0 && (
+        {progress.length > 0 && (
           <details className="bubble-steps">
             <summary>{`Show steps (${progress.length})`}</summary>
             <Timeline events={progress} agentName={agentLabel(task.agent)} />

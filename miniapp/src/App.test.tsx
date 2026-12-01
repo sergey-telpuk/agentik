@@ -326,8 +326,8 @@ describe("App", () => {
     await type("Fix bug");
     await click("Send");
     await settle(() => has("Closing the app does not cancel the task"));
-    await settle(() => container.querySelector(".chip-label")?.textContent === "running");
-    expect(container.querySelector(".chip-label")?.textContent).toBe("running");
+    await settle(() => container.querySelector(".chip-label")?.textContent === "Thinking…");
+    expect(container.querySelector(".chip-label")?.textContent).toBe("Thinking…");
 
     daemon.push(
       sessionEvent({

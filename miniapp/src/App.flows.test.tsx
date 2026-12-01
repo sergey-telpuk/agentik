@@ -257,8 +257,8 @@ describe("App flows on mock data", () => {
     await click("Send", 0);
     expect(heading()).toBe("Chat");
     await advance(3000);
-    expect(container.textContent).toContain("You can close the app. Your agent keeps working on the computer.");
-    expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("running");
+    expect(container.textContent).toContain("Continues on your computer.");
+    expect(container.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Working…");
     expect(find("Stop response").disabled).toBe(false);
     expect(find("Send").disabled).toBe(true);
     await advance(20_000);
@@ -266,7 +266,7 @@ describe("App flows on mock data", () => {
     expect(container.querySelector(".bubble-agent .chip")).toBeNull();
     expect(container.textContent).toContain("Added a /healthz route");
     expect(container.textContent).toContain("relay/src/index.ts");
-    expect(container.textContent).not.toContain("You can close the app. Your agent keeps working on the computer.");
+    expect(container.textContent).not.toContain("Continues on your computer.");
     expect(find("Copy")).toBeDefined();
   });
 

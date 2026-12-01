@@ -1591,3 +1591,19 @@ select.model-chip {
 .model-select-brand { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
 .model-select-brand select { flex: 1; min-width: 0; }
 .model-select-brand-compact { width: auto; max-width: 100%; }
+
+.broccoli-spinner { display: inline-block; flex-shrink: 0; transform-origin: center; animation: broccoli-spin 2.4s linear infinite; }
+.thinking-status { gap: 6px; }
+@keyframes broccoli-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .broccoli-spinner { animation: none; } }
+
+/* One compact composer surface; the text field has no second focus border. */
+.composer { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: end; gap: 4px 8px; padding: 8px; border: 1px solid var(--separator); border-radius: 22px; background: var(--section-bg); }
+.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.composer-actions { grid-column: 1 / -1; grid-row: 1; align-items: flex-start; padding-left: 4px; }
+.composer-input { grid-column: 1; grid-row: 2; width: 100%; min-height: 44px; max-height: 160px; padding: 11px 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow-y: auto; }
+.composer-input:focus, .composer-input:focus-visible { outline: none; border: 0; box-shadow: none; }
+.composer-send { grid-column: 2; grid-row: 2; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+.composer-send:disabled { background: var(--secondary-bg); color: var(--hint); opacity: 1; }
+.composer select.model-chip { min-height: 32px; max-width: 220px; background: transparent; padding-left: 0; }
+.composer .brand-icon { width: 18px; height: 18px; flex-basis: 18px; }
