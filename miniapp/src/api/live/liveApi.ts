@@ -562,7 +562,7 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
 
     async respondApproval(computerId, input) {
       return call(computerId, async (rpc) => {
-        const result = await rpc.resolveApproval(input.approvalId, wireDecision(input.decision));
+        const result = await rpc.resolveApproval(input.approvalId, wireDecision(input.decision), input.rememberSession);
         return {
           approvalId: result.approval_id,
           decision: result.status === "accepted" ? ("approve" as const) : ("deny" as const),

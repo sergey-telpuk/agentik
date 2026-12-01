@@ -67,6 +67,7 @@ type ModelCatalog struct {
 type ApprovalKind string
 
 const (
+	ApprovalWorkspace  ApprovalKind = "workspace"
 	ApprovalCommand    ApprovalKind = "command"
 	ApprovalFileChange ApprovalKind = "file_change"
 )

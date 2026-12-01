@@ -70,6 +70,8 @@ type OutboundEvent struct {
 
 // PendingApprovalView describes an active single-operation approval prompt.
 type PendingApprovalView struct {
+	Scope      string `json:"scope,omitempty"`
+	Detail     string `json:"detail,omitempty"`
 	ApprovalID string `json:"approval_id"`
 	Kind       string `json:"kind"`
 	Summary    string `json:"summary"`

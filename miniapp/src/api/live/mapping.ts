@@ -50,7 +50,7 @@ export function taskStateOf(value: unknown): TaskState {
 }
 
 function approvalKind(value: unknown): ApprovalRequest["kind"] {
-  return value === "file_change" || value === "network" ? value : "command";
+  return value === "file_change" || value === "network" || value === "workspace" ? value : "command";
 }
 
 function scopeOf(projectId: string): string {
@@ -64,8 +64,8 @@ export function approvalFromView(view: PendingApprovalView, task: TaskView): App
     sessionId: task.session_id,
     kind: approvalKind(view.kind),
     operation: view.summary,
-    scope: scopeOf(task.project_id),
-    reason: "The computer does not report the agent's reason yet.",
+    scope: view.scope || scopeOf(task.project_id),
+    reason: view.detail || "The computer does not report the agent's reason yet.",
     requestedAt: secondsToMs(task.updated_at),
     expiresAt: secondsToMs(view.expires_at),
   };
@@ -196,8 +196,8 @@ export function timelineEventFromSession(ev: SessionEventView, projectId: string
           sessionId: ev.session_id,
           kind: approvalKind(p["kind"]),
           operation: text(p["summary"]) ?? "",
-          scope: scopeOf(projectId),
-          reason: "The computer does not report the agent's reason yet.",
+          scope: text(p["scope"]) || scopeOf(projectId),
+          reason: text(p["detail"]) || "The computer does not report the agent's reason yet.",
           requestedAt: base.at,
           expiresAt,
         },

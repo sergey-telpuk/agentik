@@ -122,7 +122,7 @@ export interface ApprovalRequest {
   readonly id: string;
   readonly taskId: string;
   readonly sessionId: string;
-  readonly kind: "command" | "file_change" | "network";
+  readonly kind: "command" | "file_change" | "network" | "workspace";
   /** The exact operation, for example the full command line. Plain text. */
   readonly operation: string;
   /** Where the operation applies, for example the project and working directory. */
@@ -294,6 +294,7 @@ export interface ConversationListing {
 }
 
 export interface RespondApprovalInput {
+  readonly rememberSession?: boolean;
   readonly taskId: string;
   readonly approvalId: string;
   readonly decision: ApprovalDecision;

@@ -222,8 +222,8 @@ export class AgentikRpcClient {
     return this.request("task.cancel", { task_id: taskId });
   }
 
-  resolveApproval(approvalId: string, decision: ApprovalDecision): Promise<ApprovalResolveResult> {
-    return this.request("approval.resolve", { approval_id: approvalId, decision });
+  resolveApproval(approvalId: string, decision: ApprovalDecision, rememberSession = false): Promise<ApprovalResolveResult> {
+    return this.request("approval.resolve", { approval_id: approvalId, decision, ...(rememberSession ? { remember_session: true } : {}) });
   }
 
   resumeEvents(sessionId: string, afterSeq: number): Promise<EventsResumeResult> {

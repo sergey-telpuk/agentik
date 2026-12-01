@@ -1612,7 +1612,7 @@ func (s *Service) executeTask(
 			s.recordAndPublishEvent(sessionID, taskID, kind, payload)
 		},
 		OnApproval: func(apCtx context.Context, req codex.ApprovalRequest) (bool, error) {
-			return s.waitForApproval(apCtx, taskID, sessionID, req)
+			return s.waitForApproval(apCtx, taskID, sessionID, req, proj.Root)
 		},
 	})
 	if err != nil {
@@ -1672,11 +1672,22 @@ func (s *Service) waitForApproval(
 	taskID string,
 	sessionID string,
 	req codex.ApprovalRequest,
+	scope string,
 ) (bool, error) {
 	if s.isCancelRequested(taskID) {
 		return false, nil
 	}
 
+	if req.Kind == codex.ApprovalWorkspace {
+		var allowed int
+		err := s.db.SQL().QueryRowContext(apCtx, `SELECT COUNT(*) FROM approvals WHERE session_id=? AND state='approved' AND json_extract(action, '$.kind')='workspace' AND json_extract(action, '$.scope')=? AND json_extract(action, '$.remember_session')=1`, sessionID, scope).Scan(&allowed)
+		if err != nil {
+			return false, err
+		}
+		if allowed > 0 {
+			return true, nil
+		}
+	}
 	approvalID, err := randomID("apr")
 	if err != nil {
 		return false, err
@@ -1687,7 +1698,8 @@ func (s *Service) waitForApproval(
 	actionObj := map[string]any{
 		"kind":    string(req.Kind),
 		"summary": req.Summary,
-		"detail":  req.Detail,
+		"detail":  truncateUTF8(req.Detail, 8192),
+		"scope":   scope,
 	}
 	actionJSON, _ := json.Marshal(actionObj)
 
@@ -1714,6 +1726,8 @@ func (s *Service) waitForApproval(
 		"approval_id": approvalID,
 		"kind":        string(req.Kind),
 		"summary":     req.Summary,
+		"detail":      truncateUTF8(req.Detail, 8192),
+		"scope":       scope,
 		"expires_at":  expiresAt.Unix(),
 	}, now.Unix())
 	if err != nil {
@@ -1794,8 +1808,9 @@ func (s *Service) expireApproval(approvalID, taskID, sessionID string) {
 
 func (s *Service) handleApprovalResolve(ctx context.Context, sess *secure.ManagedSession, req InboundRequest) {
 	var params struct {
-		ApprovalID string `json:"approval_id"`
-		Decision   string `json:"decision"`
+		RememberSession bool   `json:"remember_session"`
+		ApprovalID      string `json:"approval_id"`
+		Decision        string `json:"decision"`
 	}
 	if err := decodeStrictParams(req.Params, &params); err != nil {
 		s.sendError(ctx, sess, req.RequestID, "bad_request", err.Error())
@@ -1828,12 +1843,12 @@ func (s *Service) handleApprovalResolve(ctx context.Context, sess *secure.Manage
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	var taskID, sessionID, currentState string
+	var taskID, sessionID, currentState, action string
 	var expiresAtUnix int64
 	err = tx.QueryRowContext(ctx,
-		`SELECT task_id, session_id, state, expires_at FROM approvals WHERE id = ?`,
+		`SELECT task_id, session_id, state, expires_at, action FROM approvals WHERE id = ?`,
 		params.ApprovalID,
-	).Scan(&taskID, &sessionID, &currentState, &expiresAtUnix)
+	).Scan(&taskID, &sessionID, &currentState, &expiresAtUnix, &action)
 	if errors.Is(err, sql.ErrNoRows) {
 		s.sendError(ctx, sess, req.RequestID, "not_found", "approval not found")
 		return
@@ -1857,6 +1872,17 @@ func (s *Service) handleApprovalResolve(ctx context.Context, sess *secure.Manage
 		return
 	}
 
+	if params.RememberSession {
+		var operation map[string]any
+		if json.Unmarshal([]byte(action), &operation) != nil || operation["kind"] != "workspace" || !approved {
+			s.sendError(ctx, sess, req.RequestID, "bad_request", "only folder access can be remembered for a chat")
+			return
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE approvals SET action=json_set(action, '$.remember_session', 1) WHERE id=?`, params.ApprovalID); err != nil {
+			s.sendError(ctx, sess, req.RequestID, "internal", "could not remember folder access")
+			return
+		}
+	}
 	res, err := tx.ExecContext(ctx,
 		`UPDATE approvals SET state = ?, resolved_at = ? WHERE id = ? AND state = 'pending'`,
 		dbState, nowUnix, params.ApprovalID,
@@ -2344,7 +2370,10 @@ func (s *Service) loadTaskTx(ctx context.Context, tx *sql.Tx, taskID string) (Ta
 			_ = json.Unmarshal([]byte(actionStr), &action)
 			kind, _ := action["kind"].(string)
 			summary, _ := action["summary"].(string)
+			scope, _ := action["scope"].(string)
+			detail, _ := action["detail"].(string)
 			v.PendingApproval = &PendingApprovalView{
+				Scope: scope, Detail: detail,
 				ApprovalID: apID,
 				Kind:       kind,
 				Summary:    summary,

@@ -14,6 +14,7 @@ interface Props {
 
 const TITLE: Readonly<Record<ApprovalRequest["kind"], string>> = {
   command: "Allow this command?",
+  workspace: "Allow access to this folder?",
   file_change: "Allow this file change?",
   network: "Allow network access?",
 };
@@ -26,7 +27,7 @@ export function ApprovalSheet({ api, computerId, request, now, onDecided, onClos
   const remaining = request.expiresAt - current;
   const expired = remaining <= 0;
 
-  async function decide(decision: ApprovalDecision): Promise<void> {
+  async function decide(decision: ApprovalDecision, rememberSession = false): Promise<void> {
     setPending(decision);
     // The decision names this request's id and its task; the computer applies
     // it to nothing else.
@@ -34,6 +35,7 @@ export function ApprovalSheet({ api, computerId, request, now, onDecided, onClos
       taskId: request.taskId,
       approvalId: request.id,
       decision,
+      ...(rememberSession ? { rememberSession: true } : {}),
     });
     setPending(null);
     if (result.ok) onDecided(decision);
@@ -68,6 +70,7 @@ export function ApprovalSheet({ api, computerId, request, now, onDecided, onClos
               {pending === "approve" ? "Approving…" : "Approve"}
             </button>
           </div>
+          {request.kind === "workspace" && <button type="button" className="button button-primary button-block" disabled={busy || expired} onClick={() => void run(() => decide("approve", true))}>Allow for this chat</button>}
           <button type="button" className="button button-ghost button-block" onClick={onClose} disabled={busy}>
             Decide later
           </button>
@@ -90,7 +93,7 @@ export function ApprovalSheet({ api, computerId, request, now, onDecided, onClos
         </dd>
       </dl>
       <p className="hint">
-        This decision applies only to this request. Any other operation asks again. Denying does not stop the task.
+        {request.kind === "workspace" ? "Approve allows this response only. Allow for this chat remembers folder access on the computer for this chat. Tool permissions remain unchanged. Denying stops this response." : "This decision applies only to this request. Any other operation asks again. Denying does not stop the task."}
       </p>
       {expired && (
         <Notice tone="warn">

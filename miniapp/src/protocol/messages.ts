@@ -20,7 +20,9 @@ export type ApprovalDecision = "accept" | "decline";
 
 export interface PendingApprovalView {
   readonly approval_id: string;
-  readonly kind: "command" | "file_change";
+  readonly kind: "command" | "file_change" | "workspace";
+  readonly scope?: string;
+  readonly detail?: string;
   readonly summary: string;
   readonly expires_at: number;
 }

@@ -126,7 +126,7 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 		if a.ID != "claude" {
 			allowed := false
 			if cb.OnApproval != nil {
-				allowed, err = cb.OnApproval(runCtx, codex.ApprovalRequest{RequestID: fmt.Sprintf("workspace_%d", time.Now().UnixNano()), Kind: codex.ApprovalCommand, Summary: "Allow Cursor to use this folder?", Detail: req.ProjectRoot + "\nCursor can read this folder and use its configured tool permissions. This does not enable unrestricted commands."})
+				allowed, err = cb.OnApproval(runCtx, codex.ApprovalRequest{RequestID: fmt.Sprintf("workspace_%d", time.Now().UnixNano()), Kind: codex.ApprovalWorkspace, Summary: "Allow Cursor to use this folder?", Detail: req.ProjectRoot + "\nCursor can read this folder and use its configured tool permissions. This does not enable unrestricted commands."})
 			}
 			if !allowed || err != nil {
 				t.result = codex.TurnResult{Status: codex.OutcomeFailed, ThreadID: req.ThreadID, Error: "Cursor workspace access was not approved."}

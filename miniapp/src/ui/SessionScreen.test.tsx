@@ -324,6 +324,18 @@ describe("SessionScreen", () => {
     await flush();
     expect(spy).toHaveBeenCalledWith("comp-1", { taskId: "t1", approvalId: "apr-1", decision: "approve" });
   });
+  it("offers explicit chat-scoped folder access without remembering other operations", async () => {
+    const pending = { id: "apr-folder", taskId: "t1", sessionId: "ses-1", kind: "workspace" as const, operation: "Allow Cursor to use this folder?", scope: "/Users/demo/Projects/app", reason: "Read this folder", requestedAt: T0, expiresAt: T0 + 600_000 };
+    const h = harness([{ ...turn("t1", "work", "awaiting_approval", 0), pendingApproval: pending }], {});
+    const spy = vi.spyOn(h.api, "respondApproval");
+    await render(h);
+    expect(container.querySelector('[role="dialog"]')?.textContent).toContain(pending.scope);
+    const allow = [...container.querySelectorAll("button")].find(button => button.textContent === "Allow for this chat");
+    expect(allow).toBeDefined();
+    await act(async () => allow?.click());
+    expect(spy).toHaveBeenCalledWith("comp-1", { taskId: "t1", approvalId: "apr-folder", decision: "approve", rememberSession: true });
+  });
+
   describe("model chip", () => {
     const bothModels = [CODEX];
 
