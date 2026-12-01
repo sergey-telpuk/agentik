@@ -19,6 +19,7 @@ import (
 
 	"github.com/sergey-telpuk/agentik/daemon/internal/agents"
 	"github.com/sergey-telpuk/agentik/daemon/internal/agents/codex"
+	"github.com/sergey-telpuk/agentik/daemon/internal/changes"
 	"github.com/sergey-telpuk/agentik/daemon/internal/identity"
 	"github.com/sergey-telpuk/agentik/daemon/internal/pairing"
 	"github.com/sergey-telpuk/agentik/daemon/internal/projects"
@@ -1602,6 +1603,7 @@ func (s *Service) executeTask(
 		return
 	}
 
+	beforeFiles := changes.Capture(s.baseCtx, proj.Root)
 	turn, err := adapter.StartTurn(s.baseCtx, codex.StartTurnRequest{
 		ProjectRoot: proj.Root,
 		ThreadID:    agentThreadID,
@@ -1648,6 +1650,11 @@ func (s *Service) executeTask(
 	}
 
 	res := turn.Wait()
+	// Agents that do not return their own diff use a per-response filesystem comparison.
+	if res.Diff == "" {
+		diff, notice, truncated := changes.Compare(beforeFiles, changes.Capture(s.baseCtx, proj.Root))
+		s.recordAndPublishEvent(sessionID, taskID, "diff", map[string]any{"diff": diff, "notice": notice, "truncated": truncated, "source": "workspace"})
+	}
 
 	s.mu.Lock()
 	delete(s.activeTurns, taskID)
@@ -2178,12 +2185,17 @@ func (s *Service) handleChangesGet(ctx context.Context, sess *secure.ManagedSess
 			diff = d
 		}
 	}
-	truncated := len(diff) > maxDiffReturnBytes
+	notice, _ := p["notice"].(string)
+	source, _ := p["source"].(string)
+	recordedTruncated, _ := p["truncated"].(bool)
+	truncated := recordedTruncated || len(diff) > maxDiffReturnBytes
 	if truncated {
 		diff = truncateUTF8(diff, maxDiffReturnBytes)
 	}
 	s.sendResult(ctx, sess, req.RequestID, ChangesResult{
 		TaskID:    params.TaskID,
+		Notice:    notice,
+		Source:    source,
 		Diff:      diff,
 		Truncated: truncated,
 	})
@@ -2255,15 +2267,12 @@ func (s *Service) finishTask(taskID, sessionID string, finalState TaskState, res
 
 	var events []SessionEventView
 	if diff != "" {
-		var existingDiffCount int
-		_ = tx.QueryRow(`SELECT COUNT(1) FROM events WHERE task_id = ? AND kind = 'diff'`, taskID).Scan(&existingDiffCount)
-		if existingDiffCount == 0 {
-			ev, err := s.appendEventTx(context.Background(), tx, sessionID, taskID, "diff", map[string]any{
-				"diff": truncateUTF8(diff, maxDiffReturnBytes),
-			}, nowUnix)
-			if err == nil {
-				events = append(events, ev)
-			}
+		ev, err := s.appendEventTx(context.Background(), tx, sessionID, taskID, "diff", map[string]any{
+			"diff":      truncateUTF8(diff, maxDiffReturnBytes),
+			"truncated": len(diff) > maxDiffReturnBytes,
+		}, nowUnix)
+		if err == nil {
+			events = append(events, ev)
 		}
 	}
 

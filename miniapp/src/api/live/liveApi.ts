@@ -589,7 +589,7 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
         try {
           changes = await rpc.value.getChanges(taskId);
         } catch {
-          // The result is still useful without the diff; the screen shows "no changes".
+          changes = { task_id: taskId, diff: "", truncated: false, notice: "Changes could not be loaded from the computer. Retry changes to try again." };
         }
         return ok(taskResultFromView(view, changes));
       } catch (err) {

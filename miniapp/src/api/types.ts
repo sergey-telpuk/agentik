@@ -196,6 +196,8 @@ export interface FileChange {
 }
 
 export interface TaskResult {
+  readonly changesNotice?: string;
+  readonly changesSource?: string;
   readonly taskId: string;
   readonly state: TaskState;
   /** Final agent response. Plain text. */

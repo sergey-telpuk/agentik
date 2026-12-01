@@ -170,6 +170,8 @@ type EventsResumeResult struct {
 
 // ChangesResult returns a bounded unified diff for a task.
 type ChangesResult struct {
+	Notice    string `json:"notice,omitempty"`
+	Source    string `json:"source,omitempty"`
 	TaskID    string `json:"task_id"`
 	Diff      string `json:"diff"`
 	Truncated bool   `json:"truncated"`

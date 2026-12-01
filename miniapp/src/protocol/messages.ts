@@ -229,6 +229,8 @@ export interface EventsResumeResult {
 }
 
 export interface ChangesResult {
+  readonly notice?: string;
+  readonly source?: string;
   readonly task_id: string;
   readonly diff: string;
   readonly truncated: boolean;

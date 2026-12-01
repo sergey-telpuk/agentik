@@ -276,6 +276,8 @@ export function taskResultFromView(view: TaskView, changes: ChangesResult | null
     changes: diff === null ? [] : changesFromDiff(diff),
     diff,
     diffTruncated: changes?.truncated ?? false,
+    changesNotice: changes?.notice ?? "",
+    changesSource: changes?.source ?? "",
     error: state === "failed" ? (error ?? "The computer reported a failure without details.") : null,
     recovery:
       state === "recovery_required"
