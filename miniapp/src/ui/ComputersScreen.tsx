@@ -21,8 +21,8 @@ type Listing =
 const DOWNLOADS_BASE = `${import.meta.env.BASE_URL}downloads/`;
 
 const DOWNLOAD_LINKS: readonly { readonly label: string; readonly href: string }[] = [
-  { label: "Apple Silicon (arm64)", href: `${DOWNLOADS_BASE}agentik-darwin-arm64` },
-  { label: "Intel (amd64)", href: `${DOWNLOADS_BASE}agentik-darwin-amd64` },
+  { label: "Apple Silicon (arm64)", href: `${DOWNLOADS_BASE}Agentik-macOS-arm64.zip` },
+  { label: "Intel (amd64)", href: `${DOWNLOADS_BASE}Agentik-macOS-amd64.zip` },
   { label: "Checksums (SHA256SUMS)", href: `${DOWNLOADS_BASE}SHA256SUMS` },
   { label: "All files and instructions", href: DOWNLOADS_BASE },
 ];
@@ -44,16 +44,10 @@ function GetStarted() {
       </Section>
       <Section title="How it works">
         <ol className="steps">
-          <li>Download the file for your computer and check the checksum.</li>
-          <li>
-            {/* A downloaded file arrives without the executable bit, whichever
-                way it was fetched, so this step is not optional. */}
-            In a terminal on that computer, make it runnable and start it:
-            <code className="steps-code">chmod +x agentik-darwin-arm64</code>
-            <code className="steps-code">./agentik-darwin-arm64</code>
-          </li>
+          <li>Download the ZIP for your Mac and open it.</li>
+          <li>Move Agentik.app to Applications, then double-click it.</li>
           <li>Paste the invitation or scan the QR code here.</li>
-          <li>Confirm the pairing with “y” in that terminal.</li>
+          <li>Confirm the pairing with “y” in the Agentik window. Closing the window stops Agentik.</li>
         </ol>
       </Section>
       <Section title="How secure it is">

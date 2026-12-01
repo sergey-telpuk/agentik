@@ -1,45 +1,34 @@
-Agentik daemon for macOS
-========================
+Agentik for macOS 13 or later
+=============================
 
-Files
------
-  agentik-darwin-arm64   Apple Silicon (M1, M2, M3, ...)
-  agentik-darwin-amd64   Intel Macs
-  SHA256SUMS             SHA-256 checksums of all binaries
+1. Download Agentik-macOS-arm64.zip for Apple Silicon (M1 and later),
+   or Agentik-macOS-amd64.zip for an Intel Mac.
+2. Open the ZIP. Move Agentik.app to Applications.
+3. Double-click Agentik.app. Its window opens and starts the connection.
+4. Scan the QR code in Agentik on your phone. Check the phone details in
+   the computer window, then type y and press Return to approve, or n to reject.
 
-Not sure which Mac you have? Run `uname -m` in Terminal:
-arm64 means Apple Silicon, x86_64 means Intel.
+Stop Agentik pauses the connection; Start Agentik starts it again.
+Closing the window or choosing Quit Agentik stops the application and its
+bundled daemon. Paired devices and chat history are kept for the next launch.
+Do not run the standalone daemon and the app at the same time.
 
-Download with curl (recommended)
---------------------------------
-  curl -fLO https://sergey-telpuk.github.io/agentik/downloads/agentik-darwin-arm64
-  curl -fLO https://sergey-telpuk.github.io/agentik/downloads/SHA256SUMS
+First launch and signing
+------------------------
+This build is not Developer ID signed or notarized. macOS may block the first
+launch. After attempting to open it, use System Settings > Privacy & Security
+> Open Anyway if you trust this download. Do not disable Gatekeeper globally.
+A certificate and Apple notarization are still needed for a first launch
+without this extra approval. The ZIP preserves executable permissions;
+no chmod or Terminal commands are needed for the app.
 
-Files downloaded with curl are not quarantined, so macOS Gatekeeper does not
-block them. If you download through a browser instead, macOS may refuse to run
-the binary; approve it in System Settings > Privacy & Security ("Allow Anyway"),
-or remove the quarantine flag: xattr -d com.apple.quarantine agentik-darwin-arm64
+Checksums
+---------
+SHA256SUMS covers the ZIPs and standalone command-line binaries. To verify
+one downloaded file, compare `shasum -a 256 <filename>` with its entry.
 
-Verify the checksum
--------------------
-Put the binary and SHA256SUMS in the same directory, then run:
-
-  shasum -a 256 -c SHA256SUMS --ignore-missing
-
-Each file you downloaded must be reported as OK. (Without --ignore-missing,
-shasum also reports the binary you did not download as missing.)
-
-Run
----
-A downloaded file is not executable yet, whichever way you got it, so the
-first step is not optional:
-
-  chmod +x agentik-darwin-arm64
-  ./agentik-darwin-arm64
-
-That prints a QR code. Scan it with Agentik in Telegram, then confirm the
-phone here with y. Nothing else has to be configured: you add the folders an
-agent may work in from the phone.
-
-Use agentik-darwin-amd64 on an Intel Mac. Run with -h to list all options.
-
+Advanced: standalone daemon
+----------------------------
+agentik-darwin-arm64 and agentik-darwin-amd64 remain available for terminal
+users. Make the chosen file executable with chmod +x, then run it. Use -h
+for options. These are not the graphical application.

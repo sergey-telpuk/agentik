@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agentik daemon downloads</title>
+<title>Agentik downloads</title>
 <style>
   body { font: 16px/1.5 -apple-system, system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
   code, pre { font-family: ui-monospace, Menlo, monospace; }
@@ -12,27 +12,29 @@
 </style>
 </head>
 <body>
-<h1>Agentik daemon for macOS</h1>
-<p>Version: <code>@VERSION@</code></p>
+<h1>Agentik for macOS</h1>
+<p>Version: <code>@VERSION@</code> · macOS 13 or later</p>
 <ul>
-  <li><a href="agentik-darwin-arm64">agentik-darwin-arm64</a> - Apple Silicon (M1 and later)</li>
-  <li><a href="agentik-darwin-amd64">agentik-darwin-amd64</a> - Intel</li>
-  <li><a href="SHA256SUMS">SHA256SUMS</a> - checksums</li>
-  <li><a href="README.txt">README.txt</a> - how to verify and run</li>
+  <li><a href="Agentik-macOS-arm64.zip">Download Agentik for Apple Silicon</a> — M1 and later</li>
+  <li><a href="Agentik-macOS-amd64.zip">Download Agentik for Intel</a></li>
 </ul>
-<p>Run <code>uname -m</code> to check: <code>arm64</code> is Apple Silicon, <code>x86_64</code> is Intel.</p>
-
-<h2>After downloading</h2>
-<p>A downloaded file is not executable yet, whichever way you got it. In Terminal,
-in the folder you downloaded to:</p>
-<pre>chmod +x agentik-darwin-arm64
-./agentik-darwin-arm64</pre>
-<p>If you downloaded in a browser, macOS may also refuse the first run. Allow it in
-System Settings &gt; Privacy &amp; Security, or clear the quarantine flag:</p>
-<pre>xattr -d com.apple.quarantine agentik-darwin-arm64</pre>
-<p>Downloading with curl avoids that prompt altogether:</p>
-<pre>curl -fLO https://sergey-telpuk.github.io/agentik/downloads/agentik-darwin-arm64
-chmod +x agentik-darwin-arm64
-./agentik-darwin-arm64</pre>
+<h2>Open and start</h2>
+<ol>
+  <li>Open the downloaded ZIP.</li>
+  <li>Move <strong>Agentik.app</strong> to Applications and double-click it.</li>
+  <li>Scan the QR code with Agentik on your phone.</li>
+  <li>Check the phone details in the Agentik window, type <strong>y</strong> and press Return to approve.</li>
+</ol>
+<p>The window starts Agentik automatically. Use Stop / Start to control the connection.
+Closing the window stops Agentik. Your pairings and chats remain saved.</p>
+<p><strong>First launch:</strong> this build is not Developer ID signed or notarized.
+If macOS blocks it, use System Settings → Privacy &amp; Security → Open Anyway
+only if you trust this download. No Terminal commands are needed.</p>
+<h2>More downloads</h2>
+<ul>
+  <li><a href="SHA256SUMS">SHA256 checksums</a></li>
+  <li><a href="README.txt">Instructions</a></li>
+  <li>Standalone CLI: <a href="agentik-darwin-arm64">Apple Silicon</a> · <a href="agentik-darwin-amd64">Intel</a></li>
+</ul>
 </body>
 </html>

@@ -127,10 +127,10 @@ describe("ComputersScreen empty state", () => {
     expect(titles).toEqual(["What to download", "How it works", "How secure it is"]);
     const steps = [...(block()?.querySelectorAll("ol.steps li") ?? [])].map((li) => li.textContent);
     expect(steps).toEqual([
-      "Download the file for your computer and check the checksum.",
-      "In a terminal on that computer, make it runnable and start it:chmod +x agentik-darwin-arm64./agentik-darwin-arm64",
+      "Download the ZIP for your Mac and open it.",
+      "Move Agentik.app to Applications, then double-click it.",
       "Paste the invitation or scan the QR code here.",
-      "Confirm the pairing with “y” in that terminal.",
+      "Confirm the pairing with “y” in the Agentik window. Closing the window stops Agentik.",
     ]);
     expect(block()?.querySelectorAll("ul.bullets li")).toHaveLength(9);
     const text = block()?.textContent ?? "";
@@ -149,8 +149,8 @@ describe("ComputersScreen empty state", () => {
     await show([]);
     const links = [...(block()?.querySelectorAll("a") ?? [])].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(links).toEqual([
-      ["Apple Silicon (arm64)", `${BASE}downloads/agentik-darwin-arm64`],
-      ["Intel (amd64)", `${BASE}downloads/agentik-darwin-amd64`],
+      ["Apple Silicon (arm64)", `${BASE}downloads/Agentik-macOS-arm64.zip`],
+      ["Intel (amd64)", `${BASE}downloads/Agentik-macOS-amd64.zip`],
       ["Checksums (SHA256SUMS)", `${BASE}downloads/SHA256SUMS`],
       ["All files and instructions", `${BASE}downloads/`],
     ]);

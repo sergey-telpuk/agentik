@@ -75,8 +75,30 @@ jobs:
           path: downloads
           if-no-files-found: error
 
-  build:
+  macos-app:
     needs: daemon
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: daemon-downloads
+          path: downloads
+      - name: Package native macOS applications
+        run: |
+          version="sha-$(git rev-parse --short HEAD)"
+          for arch in arm64 amd64; do
+            bash desktop/macos/package.sh "downloads/agentik-darwin-$arch" "$arch" "$version" downloads
+          done
+          (cd downloads && shasum -a 256 Agentik-macOS-*.zip >> SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-downloads
+          path: downloads
+          if-no-files-found: error
+
+  build:
+    needs: macos-app
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -99,7 +121,7 @@ jobs:
       - run: npm run build
       - uses: actions/download-artifact@v4
         with:
-          name: daemon-downloads
+          name: macos-downloads
           # Resolved from the repository root, not from working-directory.
           path: ${{ env.SITE_DIR }}/${{ env.DOWNLOADS_SUBDIR }}
       - uses: actions/configure-pages@v5
