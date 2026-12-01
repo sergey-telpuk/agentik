@@ -228,9 +228,32 @@ class Window(Gtk.ApplicationWindow):
         for phone in phones:
             row = Gtk.Box(spacing=10)
             row.pack_start(self.label(phone["label"] + " · " + phone["status"]), True, True, 0)
+            if isinstance(phone.get("client_id"), int) and phone["client_id"] > 0:
+                row.pack_start(self.button("Rename", lambda identifier=phone["client_id"], name=phone["label"]: self.rename_phone(identifier, name)), False, False, 0)
             row.pack_start(self.button("Disconnect", lambda identifier=phone["id"]: self.disconnect(identifier)), False, False, 0)
             self.connections.pack_start(row, False, False, 0)
         self.connections.show_all()
+
+    def rename_phone(self, identifier, name):
+        dialog = Gtk.Dialog(title="Phone name", transient_for=self, modal=True)
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Save", Gtk.ResponseType.OK)
+        entry = Gtk.Entry(text=name, max_length=64, activates_default=True)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        content.set_border_width(16)
+        content.set_spacing(12)
+        content.pack_start(self.label("Shown on this computer. Renaming keeps the phone connected."), False, False, 0)
+        content.pack_start(entry, False, False, 0)
+        dialog.show_all()
+        entry.grab_focus()
+        entry.select_region(0, -1)
+        response = dialog.run()
+        value = entry.get_text().strip()
+        dialog.destroy()
+        if response == Gtk.ResponseType.OK:
+            self.send("rename-phone " + json.dumps({"client_id": identifier, "name": value}))
+            self.send("connections")
 
     def disconnect(self, identifier):
         self.send("disconnect " + identifier)

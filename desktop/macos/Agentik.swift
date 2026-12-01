@@ -238,7 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     @objc private func clearHistory() { confirmHistoryMaintenance(rebuild: false) }
     @objc private func rebuildHistory() { confirmHistoryMaintenance(rebuild: true) }
-    private struct PhoneConnection: Decodable { let id: String; let label: String; let status: String }
+    private struct PhoneConnection: Decodable { let id: String; let label: String; let status: String; let client_id: Int? }
     private func showConnections(_ json: String) {
         guard json != connectionsSnapshot, let data = json.data(using: .utf8), let phones = try? JSONDecoder().decode([PhoneConnection].self, from: data) else { return }
         connectionsSnapshot = json
@@ -250,12 +250,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             text.lineBreakMode = .byTruncatingTail
             text.toolTip = "Connection " + phone.id
             row.addArrangedSubview(text)
+            if let clientID = phone.client_id {
+                let rename = button("Rename", #selector(renamePhone(_:)))
+                rename.tag = clientID
+                rename.toolTip = phone.label
+                row.addArrangedSubview(rename)
+            }
             let disconnect = button("Disconnect", #selector(disconnectPhone(_:)))
             disconnect.identifier = NSUserInterfaceItemIdentifier(phone.id)
             row.addArrangedSubview(disconnect)
             connections.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: connections.widthAnchor).isActive = true
         }
+    }
+    @objc private func renamePhone(_ sender: NSButton) {
+        let alert = NSAlert()
+        alert.messageText = "Phone name"
+        alert.informativeText = "Shown on this computer. Use 1–64 characters. Renaming keeps the phone connected."
+        let input = NSTextField(string: sender.toolTip ?? "")
+        input.frame = NSRect(x: 0, y: 0, width: 300, height: 24)
+        alert.accessoryView = input
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = input
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.unicodeScalars.count <= 64, name.rangeOfCharacter(from: .controlCharacters) == nil else {
+            let error = NSAlert(); error.messageText = "Use 1–64 characters on one line"; error.runModal(); return
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: ["client_id": sender.tag, "name": name]),
+              let json = String(data: data, encoding: .utf8) else { return }
+        send("rename-phone " + json)
+        send("connections")
     }
     @objc private func disconnectPhone(_ sender: NSButton) {
         guard let id = sender.identifier?.rawValue else { return }

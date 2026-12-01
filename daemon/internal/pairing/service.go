@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/sergey-telpuk/agentik/daemon/internal/identity"
 	"github.com/sergey-telpuk/agentik/daemon/internal/protocol"
@@ -609,6 +611,26 @@ func (s *Service) ListTrustedClients(ctx context.Context) ([]TrustedClient, erro
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// RenameClient changes only the local display label, preserving trust and sessions.
+func (s *Service) RenameClient(ctx context.Context, clientID int64, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" || !utf8.ValidString(name) || utf8.RuneCountInString(name) > 64 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return errors.New("phone name must contain 1–64 characters on one line")
+	}
+	result, err := s.db.SQL().ExecContext(ctx, `UPDATE trusted_clients SET label = ? WHERE id = ? AND revoked_at IS NULL`, name, clientID)
+	if err != nil {
+		return fmt.Errorf("pairing: rename client: %w", err)
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrUnknownClient
+	}
+	return nil
 }
 
 // RevokeClient marks a trusted client revoked by its SQLite row ID.

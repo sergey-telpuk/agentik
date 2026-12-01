@@ -595,6 +595,20 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 				if _, err := printInvitation(runCtx, pairSvc, normalizedRelay, *pairTTL, &outMu, out); err != nil {
 					logLine("New QR failed: %v", err)
 				}
+			case strings.HasPrefix(cmd, "rename-phone "):
+				var input struct {
+					ClientID int64  `json:"client_id"`
+					Name     string `json:"name"`
+				}
+				if err := json.Unmarshal([]byte(strings.TrimPrefix(cmd, "rename-phone ")), &input); err != nil || input.ClientID <= 0 {
+					logLine("Invalid phone name request.")
+					continue
+				}
+				if err := pairSvc.RenameClient(runCtx, input.ClientID, input.Name); err != nil {
+					logLine("Phone name was not saved: %v", err)
+					continue
+				}
+				logLine("Phone name saved.")
 			case cmd == "connections":
 				clients, err := pairSvc.ListTrustedClients(runCtx)
 				if err != nil {

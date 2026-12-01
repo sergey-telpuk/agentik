@@ -107,7 +107,7 @@ func TestConnectionRowsMatchAuthenticatedPhone(t *testing.T) {
 		}
 		return nil
 	})
-	if len(rows) != 2 || rows[0].Label != "My phone" || rows[0].ID != "one" || rows[1].Status != "Connecting" {
+	if len(rows) != 2 || rows[0].ClientID != 7 || rows[1].ClientID != 0 || rows[0].Label != "My phone" || rows[0].ID != "one" || rows[1].Status != "Connecting" {
 		t.Fatalf("%+v", rows)
 	}
 }

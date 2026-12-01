@@ -93,9 +93,10 @@ func printStatus(out io.Writer, src statusSource, now time.Time) {
 
 // Connection rows expose display information only, never key material.
 type connectionRow struct {
-	ID     string `json:"id"`
-	Label  string `json:"label"`
-	Status string `json:"status"`
+	ClientID int64  `json:"client_id,omitempty"`
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Status   string `json:"status"`
 }
 
 func connectionRows(peers []webrtc.PeerStat, clients []pairing.TrustedClient, keyFor func(string) []byte) []connectionRow {
@@ -108,6 +109,7 @@ func connectionRows(peers []webrtc.PeerStat, clients []pairing.TrustedClient, ke
 		key := keyFor(peer.ConnectionID)
 		for _, client := range clients {
 			if len(key) > 0 && bytes.Equal(key, client.NoisePublicKey) {
+				row.ClientID = client.ID
 				row.Label = client.Label
 				if row.Label == "" {
 					row.Label = fmt.Sprintf("Phone #%d", client.ID)

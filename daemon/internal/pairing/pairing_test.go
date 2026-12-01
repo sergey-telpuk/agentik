@@ -593,3 +593,37 @@ func TestResetAccessRequiresFreshInvitationAndApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRenameClientPreservesTrust(t *testing.T) {
+	svc, _, db, _ := newTestEnv(t)
+	ctx := context.Background()
+	key := newPhoneKey(t)
+	inserted, err := db.SQL().ExecContext(ctx, `INSERT INTO trusted_clients (noise_public_key, telegram_user_id, label, paired_at) VALUES (?, 1, '', 1)`, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := inserted.LastInsertId()
+	for _, name := range []string{"  Мой Pixel  ", "Work phone"} {
+		if err := svc.RenameClient(ctx, id, name); err != nil {
+			t.Fatal(err)
+		}
+		phone, err := svc.VerifyTrustedClient(ctx, key)
+		if err != nil || phone.Label != strings.TrimSpace(name) || phone.ID != id {
+			t.Fatalf("phone=%+v err=%v", phone, err)
+		}
+	}
+	for _, name := range []string{"", "  ", "a\nb", strings.Repeat("я", 65)} {
+		if svc.RenameClient(ctx, id, name) == nil {
+			t.Fatalf("accepted %q", name)
+		}
+	}
+	if err := svc.RenameClient(ctx, id+1, "Missing"); !errors.Is(err, ErrUnknownClient) {
+		t.Fatal(err)
+	}
+	if err := svc.RevokeClient(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RenameClient(ctx, id, "Revoked"); !errors.Is(err, ErrUnknownClient) {
+		t.Fatal(err)
+	}
+}

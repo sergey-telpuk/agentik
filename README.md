@@ -48,7 +48,7 @@ The phone persistently retains identity and computer pairing information, not ch
 
 Desktop history cleanup and database recreation remove Agentik chats and saved folder entries, compact SQLite, and preserve device pairings. They do not delete working folders or agent-owned history. Maintenance runs in the background without disconnecting paired devices and refuses to start while an agent response is active. An empty history still occupies space for the database schema and pairing metadata; its size will not be zero.
 
-Connected phones are listed in the desktop app. Disconnect closes a connection but keeps trust, so that phone can reconnect. **Reset access & new QR** revokes existing trust and requires phones to pair again. Ordinary **New QR** only renews the invitation. Local approval is required for pairing.
+Connected phones are listed in the desktop app. Use **Rename** beside a phone to set or edit its name (up to 64 characters). Names are stored on the computer with the pairing and survive reconnects; renaming does not disconnect the phone. Disconnect closes a connection but keeps trust, so that phone can reconnect. **Reset access & new QR** revokes existing trust and requires phones to pair again. Ordinary **New QR** only renews the invitation. Local approval is required for pairing.
 
 Connections use WebRTC with an authenticated Noise session. The relay provides signaling and TURN fallback when direct connectivity is unavailable. TURN forwards encrypted traffic. Installed agents communicate with their respective providers under their own configuration and account; Agentik is not an offline model runner.
 

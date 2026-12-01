@@ -86,6 +86,16 @@ class DesktopTests(unittest.TestCase):
         self.window.send('status\nreset-access')
         self.assertNotIn('Received: reset-access', self.text())
 
+    def test_phone_rename_control_targets_stable_client(self):
+        calls = []
+        self.window.rename_phone = lambda identifier, name: calls.append((identifier, name))
+        self.window.show_connections([{'id': 'connection-1', 'client_id': 7, 'label': 'My Pixel', 'status': 'Connected'}])
+        row = self.window.connections.get_children()[0]
+        row.get_children()[1].clicked()
+        self.assertEqual(calls, [(7, 'My Pixel')])
+        self.window.show_connections([{'id': 'connection-2', 'client_id': 7, 'label': 'Work phone', 'status': 'Connected'}])
+        self.assertIn('Work phone', self.window.connections.get_children()[0].get_children()[0].get_text())
+
     def test_device_controls_and_database_path(self):
         self.window.show_connections([{'id':'test-connection', 'label':'Test phone', 'status':'connected'}])
         row = self.window.connections.get_children()[0]
