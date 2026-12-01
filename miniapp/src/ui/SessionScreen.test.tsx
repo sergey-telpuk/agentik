@@ -281,7 +281,8 @@ describe("SessionScreen", () => {
     await flush();
     await flush();
 
-    expect(document.body.querySelector(".chat-completion")?.textContent).toContain("Response finished");
+    expect(document.body.querySelector(".page-footer .chat-completion")?.textContent).toContain("Response finished");
+    expect(document.body.querySelector(".page-footer [role=tablist]")).not.toBeNull();
     await act(async () => { (document.body.querySelectorAll('[role="tab"]')[0] as HTMLButtonElement).click(); });
     expect(sendButton().disabled).toBe(false);
     expect(document.body.textContent).not.toContain("Closing the app does not cancel the task");

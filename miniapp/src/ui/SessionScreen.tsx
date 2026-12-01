@@ -149,6 +149,11 @@ export function SessionScreen({
 
   const observedStates = useRef(new Map<string, TaskSummary["state"]>(initialTurn ? [[initialTurn.id, initialTurn.state]] : []));
   const [completion, setCompletion] = useState<string | null>(null);
+  useEffect(() => {
+    if (completion === null) return;
+    const timer = setTimeout(() => setCompletion(null), 6000);
+    return () => clearTimeout(timer);
+  }, [completion]);
   const onTask = useCallback((task: TaskSummary) => {
     const previousState = observedStates.current.get(task.id);
     observedStates.current.set(task.id, task.state);
@@ -311,13 +316,19 @@ export function SessionScreen({
     </div>
   );
 
-  return (
-    <Page title={chatTitle || "Chat"} subtitle={workingDirectory ? <span className="chat-folder-path"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v13H3z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg><span>{workingDirectory}</span></span> : projectName} onBack={tab === "chat" ? onBack : () => setTab("chat")} footer={tab === "chat" ? footer : undefined} actions={<><RenameChat api={api} computerId={computerId} sessionId={sessionId} title={chatTitle} onSaved={setChatTitle} />{onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={openTerminal} aria-label="Open terminal">Open terminal</button>}</>}>
+  const bottomBar = (
+    <div className="chat-bottom-bar">
       {completion && <div className="chat-completion" role="status"><span>{completion}</span><button type="button" className="icon-button" aria-label="Dismiss notification" onClick={() => setCompletion(null)}>×</button></div>}
       <div className="chat-tabs" role="tablist" aria-label="Chat views">
         {(["chat", "changes", "terminal"] as const).map(item => <button type="button" role="tab" key={item} aria-selected={tab === item}
           onClick={() => item === "terminal" ? openTerminal() : setTab(item)}>{item === "chat" ? "Chat" : item === "changes" ? "Changes" : "Terminal"}</button>)}
       </div>
+      {tab === "chat" && footer}
+    </div>
+  );
+
+  return (
+    <Page title={chatTitle || "Chat"} subtitle={workingDirectory ? <span className="chat-folder-path"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v13H3z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg><span>{workingDirectory}</span></span> : projectName} onBack={tab === "chat" ? onBack : () => setTab("chat")} footer={bottomBar} actions={<><RenameChat api={api} computerId={computerId} sessionId={sessionId} title={chatTitle} onSaved={setChatTitle} />{onOpenTerminal && <button type="button" className="button button-secondary terminal-shortcut" onClick={openTerminal} aria-label="Open terminal">Open terminal</button>}</>}>
       <div hidden={tab !== "chat"}>
       {loadError !== null && (
         <Notice tone="bad" alert title={turns === null ? "Could not load the chat" : "Could not refresh the chat"}>
