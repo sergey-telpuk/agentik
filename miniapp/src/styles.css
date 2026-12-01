@@ -1439,6 +1439,26 @@ select.model-chip {
   border-bottom: 1px solid var(--separator);
 }
 
+/* Two gentle flashes before the confirmed deletion leaves the list. */
+.chat-item-deleting {
+  animation: chat-delete-flash 400ms ease-in-out 2;
+  pointer-events: none;
+}
+
+@keyframes chat-delete-flash {
+  50% {
+    opacity: 0.35;
+    background: color-mix(in srgb, var(--destructive) 12%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-item-deleting {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
 .chat-item:last-child {
   border-bottom: none;
 }

@@ -255,12 +255,13 @@ func (a *Acceptor) HandlePeerState(ctx context.Context, connectionID string, pre
 		a.closePeer(evict, "evicted to admit a newer client")
 	}
 
-	a.sendICEServers(ctx, p)
+	// Credential delivery must not block the relay read loop that receives them.
+	go a.sendICEServers(ctx, p)
 }
 
 // turnWaitGrace bounds how long a phone waits for TURN credentials that are
 // still in flight. Past it the direct path and STUN are offered on their own.
-const turnWaitGrace = 3 * time.Second
+const turnWaitGrace = 6 * time.Second
 
 // TURNProvider supplies ICE servers with ready-made credentials.
 type TURNProvider interface {

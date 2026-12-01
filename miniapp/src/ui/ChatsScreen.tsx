@@ -58,6 +58,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
   const [tick, setTick] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
   const [deleting, runDelete] = useBusy();
+  const [deletingRow, setDeletingRow] = useState<Row | null>(null);
   const current = useNow(30_000, now);
 
   useEffect(() => {
@@ -78,6 +79,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
   // Conversations are read over the secure session, so the list opens one to
   // every paired computer and asks again as each becomes ready. Closing the
   // screen closes them.
+  const [connectionErrors, setConnectionErrors] = useState<Readonly<Record<string, string>>>({});
   const [readyIds, setReadyIds] = useState<readonly string[]>([]);
   useEffect(() => {
     if (computers === null || computers.length === 0) return;
@@ -88,6 +90,12 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
     const connectable = computers.filter((c) => c.status !== "pending_confirmation" && c.status !== "revoked" && c.status !== "replaced");
     const stops = connectable.map((computer) =>
       api.connect(computer.id, (conn) => {
+        setConnectionErrors((errors) => {
+          const next = { ...errors };
+          if (conn.phase === "failed" || conn.phase === "revoked") next[computer.id] = conn.message;
+          else delete next[computer.id];
+          return next;
+        });
         setReadyIds((ids) => {
           const isReady = conn.phase === "ready";
           const has = ids.includes(computer.id);
@@ -102,7 +110,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
   }, [api, computers]);
 
   useEffect(() => {
-    if (computers === null || computers.length === 0) return;
+    if (computers === null || computers.length === 0 || deletingRow !== null) return;
     let cancelled = false;
     // One request per computer; a computer that fails is reported without
     // hiding the conversations of the others.
@@ -138,18 +146,20 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
     return () => {
       cancelled = true;
     };
-  }, [api, computers, readyIds, tick]);
+  }, [api, computers, readyIds, tick, deletingRow]);
 
   // With no computer there is nothing to ask, so the screen is ready and empty
   // without an effect having to say so.
   const noComputers = computers !== null && computers.length === 0;
-  // Until a session is ready there is nothing to show yet, which is loading
-  // rather than an empty list.
-  // Until the paired computers are known, and until a session is ready, there
-  // is nothing to show yet: that is loading rather than an empty list.
-  const connecting =
-    computers === null || (computers.length > 0 && readyIds.length === 0 && state.kind === "loading");
-  const effective: State = noComputers ? { kind: "ready", rows: [], warning: null } : state;
+  const connectable = computers?.filter((c) => c.status !== "pending_confirmation" && c.status !== "revoked" && c.status !== "replaced") ?? [];
+  const allFailed = connectable.length > 0 && connectable.every((c) => connectionErrors[c.id] !== undefined);
+  const effective: State = noComputers
+    ? { kind: "ready", rows: [], warning: null }
+    : computers !== null && connectable.length === 0
+      ? { kind: "error", message: "Open Computers to finish pairing or reconnect your computer." }
+      : allFailed
+        ? { kind: "error", message: Object.values(connectionErrors).join(" ") }
+        : state;
   const rows = effective.kind === "ready" ? effective.rows : [];
   const hasActive = rows.some((r) => !isFinalState(r.latestState));
   useEffect(() => {
@@ -164,13 +174,25 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
   async function confirmDelete(): Promise<void> {
     const row = pendingDelete;
     if (row === null) return;
-    const result = await api.deleteSession(row.computerId, row.projectId, row.sessionId);
     setPendingDelete(null);
-    if (result.ok) {
-      setState((s) => (s.kind === "ready" ? { ...s, rows: s.rows.filter((r) => r.sessionId !== row.sessionId) } : s));
-      return;
+    setDeletingRow(row);
+    try {
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      const [result] = await Promise.all([
+        api.deleteSession(row.computerId, row.projectId, row.sessionId),
+        new Promise<void>((resolve) => setTimeout(resolve, reduceMotion ? 0 : 800)),
+      ]);
+      if (result.ok) {
+        setState((s) => (s.kind === "ready" ? {
+          ...s,
+          rows: s.rows.filter((r) => r.computerId !== row.computerId || r.sessionId !== row.sessionId),
+        } : s));
+        return;
+      }
+      setState((s) => (s.kind === "ready" ? { ...s, warning: sentence(result.error.message) } : s));
+    } finally {
+      setDeletingRow(null);
     }
-    setState((s) => (s.kind === "ready" ? { ...s, warning: sentence(result.error.message) } : s));
   }
 
   return (
@@ -199,11 +221,12 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
         </>
       }
     >
-      {(effective.kind === "loading" || connecting) && <SkeletonList rows={4} label="Loading conversations" />}
+      {effective.kind === "loading" && <SkeletonList rows={4} label="Loading conversations" />}
 
       {effective.kind === "error" && (
         <Notice tone="bad" alert title="Could not load conversations">
-          <p>{effective.kind === "error" ? effective.message : ""}</p>
+          <p>{effective.message}</p>
+          <button type="button" className="button button-primary" onClick={onComputers}>Open computers</button>
         </Notice>
       )}
 
@@ -238,11 +261,13 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
             const status = taskStatus(row.latestState);
             const waiting = row.latestState === "awaiting_approval";
             const running = !isFinalState(row.latestState);
+            const removing = deletingRow?.computerId === row.computerId && deletingRow.sessionId === row.sessionId;
             return (
-              <li key={`${row.computerId}:${row.sessionId}`} className="chat-item">
+              <li key={`${row.computerId}:${row.sessionId}`} className={removing ? "chat-item chat-item-deleting" : "chat-item"} aria-busy={removing}>
                 <button
                   type="button"
                   className="chat-open"
+                  disabled={removing}
                   onClick={() => onOpen(row.computerId, row.projectId, row.sessionId)}
                 >
                   <span className="chat-title clamp-2">{row.title}</span>
@@ -256,6 +281,7 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
                 <button
                   type="button"
                   className="chat-delete"
+                  disabled={deleting}
                   onClick={() => setPendingDelete(row)}
                   aria-label={`Delete conversation: ${row.title}`}
                 >

@@ -361,17 +361,15 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 				acceptor.HandleRegistered(runCtx, connections)
 			},
 			WantTURN: func() bool {
-				// Only a computer with a confirmed phone can be connected to,
-				// so only it needs a relayed path.
-				n, err := pairSvc.PairedClientCount(runCtx)
-				return err == nil && n > 0
+				// Pairing itself needs the DataChannel, including on mobile networks.
+				return turnProvider == relayTURN
 			},
 			OnTURN: func(servers []transport.InboundICEServer, expiresIn int) {
 				ice := make([]webrtc.ICEServer, 0, len(servers))
 				for _, s := range servers {
 					ice = append(ice, webrtc.ICEServer{URLs: s.URLs, Username: s.Username, Credential: s.Credential})
 				}
-				// Renew a little early, so a credential handed to a phone is
+				// Stop serving a little early, so a credential handed to a phone is
 				// still valid while ICE is negotiating.
 				ttl := time.Duration(expiresIn) * time.Second
 				if ttl > time.Minute {

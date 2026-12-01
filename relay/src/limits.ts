@@ -88,8 +88,8 @@ export const LIMITS = {
   /**
    * TURN credentials one device may be issued per day.
    *
-   * A device asks once per relay registration, so this is generous for
-   * ordinary use and still bounds a device that reconnects in a loop.
+   * A device asks at registration and renews before expiry (about 30 times
+   * a day), leaving room for reconnects while bounding repeated requests.
    */
   maxTurnIssuesPerDevice: 50,
   /**

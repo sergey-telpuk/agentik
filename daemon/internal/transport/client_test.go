@@ -803,3 +803,47 @@ func TestClientAgainstRealRelay(t *testing.T) {
 	cancel()
 	<-done
 }
+
+func TestClientRenewsTURNWithoutReconnecting(t *testing.T) {
+	relay := newFakeRelay(t, "turn-refresh")
+	requests := make(chan struct{}, 4)
+	relay.onUnknown = func(kind string) {
+		if kind == "turn" {
+			requests <- struct{}{}
+		}
+	}
+	received := make(chan struct{}, 4)
+	client, err := NewClient(Config{
+		RelayURL: relay.wsURL(), Identity: mustIdentity(t),
+		Handlers: Handlers{OnTURN: func(_ []InboundICEServer, _ int) { received <- struct{}{} }},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- client.Run(ctx) }()
+	defer func() { cancel(); <-done }()
+	for i := 0; i < 2; i++ {
+		select {
+		case <-requests:
+		case <-time.After(5 * time.Second):
+			t.Fatal("TURN request did not arrive")
+		}
+		relay.sendToDevice(t, map[string]any{
+			"type": "turn", "expiresIn": 2,
+			"iceServers": []map[string]any{{"urls": []string{"turn:example.test:3478"}, "username": "u", "credential": "c"}},
+		})
+		select {
+		case <-received:
+		case <-time.After(time.Second):
+			t.Fatal("TURN reply not delivered")
+		}
+	}
+	relay.mu.Lock()
+	registrations := relay.registeredCnt
+	relay.mu.Unlock()
+	if registrations != 1 {
+		t.Fatalf("renewal reconnected: %d registrations", registrations)
+	}
+}

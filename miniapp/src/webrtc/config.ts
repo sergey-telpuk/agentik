@@ -20,7 +20,7 @@ export interface WebRtcConfig {
 }
 
 export const DEFAULT_CONNECT_TIMEOUT_MS = 20_000;
-export const DEFAULT_ICE_SERVERS_WAIT_MS = 3_000;
+export const DEFAULT_ICE_SERVERS_WAIT_MS = 12_000;
 
 type Env = Readonly<Record<string, string | undefined>>;
 

@@ -51,8 +51,7 @@ type Handlers struct {
 	// last. The relay holds the key, so no user configures one.
 	OnTURN func(servers []InboundICEServer, expiresIn int)
 	// WantTURN reports whether this device needs TURN credentials at all.
-	// A computer with no paired phone has nobody to connect to, so asking
-	// would spend the relay's TURN quota on a device that cannot use it.
+	// Pairing needs TURN too; this must not depend on existing paired phones.
 	WantTURN func() bool
 }
 
@@ -346,8 +345,12 @@ func (c *Client) runOnce(ctx context.Context, generation uint64) runOutcome {
 	defer cancelKeepalive()
 
 	go c.keepaliveLoop(keepaliveCtx, conn, pongCh, keepaliveErrCh)
+	turnTTL := make(chan time.Duration, 1)
+	if c.cfg.Handlers.OnTURN != nil {
+		go c.refreshTURN(keepaliveCtx, conn, turnTTL)
+	}
 
-	readErr, fatalReadErr := c.readLoop(ctx, ws, pongCh)
+	readErr, fatalReadErr := c.readLoop(ctx, ws, pongCh, turnTTL)
 	cancelKeepalive()
 	c.clearActiveConn(conn)
 	if c.cfg.Handlers.OnDisconnected != nil {
@@ -464,7 +467,7 @@ func (c *Client) readRegistered(ctx context.Context, ws *websocket.Conn) (msg *i
 	}
 }
 
-func (c *Client) readLoop(ctx context.Context, ws *websocket.Conn, pongCh chan<- struct{}) (err, fatalErr error) {
+func (c *Client) readLoop(ctx context.Context, ws *websocket.Conn, pongCh chan<- struct{}, turnTTL chan<- time.Duration) (err, fatalErr error) {
 	for {
 		msgType, raw, err := ws.Read(ctx)
 		if err != nil {
@@ -491,6 +494,13 @@ func (c *Client) readLoop(ctx context.Context, ws *websocket.Conn, pongCh chan<-
 		case "turn":
 			if c.cfg.Handlers.OnTURN != nil && len(msg.ICEServers) > 0 {
 				c.cfg.Handlers.OnTURN(msg.ICEServers, msg.ExpiresIn)
+				if msg.ExpiresIn > 0 {
+					select {
+					case turnTTL <- time.Duration(msg.ExpiresIn) * time.Second:
+					case <-ctx.Done():
+						return ctx.Err(), nil
+					}
+				}
 			}
 		case "peer_state":
 			if msg.Present == nil || msg.ConnectionID == "" {
@@ -517,6 +527,34 @@ func (c *Client) readLoop(ctx context.Context, ws *websocket.Conn, pongCh chan<-
 			if isFatalRelayError(msg.Code) {
 				return nil, fmt.Errorf("transport: fatal relay error %s: %s", msg.Code, msg.Message)
 			}
+		}
+	}
+}
+
+// refreshTURN renews on the same registered socket. Failed requests retry at a
+// bounded rate; a successful reply schedules renewal before local cache expiry.
+func (c *Client) refreshTURN(ctx context.Context, conn *activeConn, ttl <-chan time.Duration) {
+	timer := time.NewTimer(5 * time.Minute)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-conn.closed:
+			return
+		case lifetime := <-ttl:
+			delay := lifetime * 4 / 5
+			if delay < time.Second {
+				delay = time.Second
+			}
+			timer.Reset(delay)
+		case <-timer.C:
+			if c.cfg.Handlers.WantTURN == nil || c.cfg.Handlers.WantTURN() {
+				writeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				_ = conn.writeText(writeCtx, []byte(`{"type":"turn"}`))
+				cancel()
+			}
+			timer.Reset(5 * time.Minute)
 		}
 	}
 }

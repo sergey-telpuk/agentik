@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useState } from "react";
-import type { AgentikApi, Computer, Project, TaskSummary } from "../api/types";
+import type { AgentikApi, Computer, ConnectionState, Project, TaskSummary } from "../api/types";
 import { sentence } from "./format";
 import { Empty, Notice, Page, SkeletonList } from "./kit";
 import { NewTaskScreen } from "./NewTaskScreen";
@@ -49,10 +49,12 @@ type State =
 
 export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onBack }: Props) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    let disconnect: (() => void) | undefined;
     void (async () => {
       const listed = await api.listComputers();
       if (cancelled) return;
@@ -70,6 +72,18 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
       const preferred = usable.find((c) => c.id === last?.computerId) ?? usable[0];
       if (preferred === undefined) {
         setState({ kind: "empty" });
+        return;
+      }
+      // The home screen releases its connection when this screen opens.
+      // Establish our own session before asking for folders or agent models.
+      const connection = await new Promise<ConnectionState>((resolve) => {
+        disconnect = api.connect(preferred.id, (next) => {
+          if (next.phase === "ready" || next.phase === "failed" || next.phase === "revoked") resolve(next);
+        });
+      });
+      if (cancelled) return;
+      if (connection.phase === "failed" || connection.phase === "revoked") {
+        setState({ kind: "error", message: sentence(connection.message) });
         return;
       }
       const projects = await api.listProjects(preferred.id);
@@ -91,8 +105,9 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
     })();
     return () => {
       cancelled = true;
+      disconnect?.();
     };
-  }, [api]);
+  }, [api, attempt]);
 
   if (state.kind === "loading") {
     return (
@@ -107,6 +122,10 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
       <Page title="New conversation" onBack={onBack}>
         <Notice tone="bad" alert title="Could not start">
           <p>{state.message}</p>
+          <button type="button" className="button button-primary" onClick={() => {
+            setState({ kind: "loading" });
+            setAttempt((n) => n + 1);
+          }}>Retry</button>
         </Notice>
       </Page>
     );

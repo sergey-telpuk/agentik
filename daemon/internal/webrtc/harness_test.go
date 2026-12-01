@@ -258,9 +258,13 @@ type rtcOfferer struct {
 	pending  []pion.ICECandidateInit
 }
 
-func newOfferer(t *testing.T, api *pion.API, servers []pion.ICEServer, send func(kind string, data []byte)) *rtcOfferer {
+func newOfferer(t *testing.T, api *pion.API, servers []pion.ICEServer, send func(kind string, data []byte), policy ...pion.ICETransportPolicy) *rtcOfferer {
 	t.Helper()
-	pc, err := api.NewPeerConnection(pion.Configuration{ICEServers: servers})
+	cfg := pion.Configuration{ICEServers: servers}
+	if len(policy) > 0 {
+		cfg.ICETransportPolicy = policy[0]
+	}
+	pc, err := api.NewPeerConnection(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +364,7 @@ func (o *rtcOfferer) waitOpen(d time.Duration) error {
 
 // startPhone attaches a phone to the daemon side through the relay and opens
 // its DataChannel offer. It returns once the offer is sent.
-func startPhone(t *testing.T, d *daemonSide) *rtcOfferer {
+func startPhone(t *testing.T, d *daemonSide, policy ...pion.ICETransportPolicy) *rtcOfferer {
 	t.Helper()
 	servers := make(chan ICEServersMessage, 1)
 	var offerer *rtcOfferer
@@ -397,7 +401,7 @@ func startPhone(t *testing.T, d *daemonSide) *rtcOfferer {
 	// Hold the lock across creation so an early answer waits for the
 	// assignment instead of being dropped.
 	mu.Lock()
-	o := newOfferer(t, newTestAPI(), ps, d.relay.phoneSend)
+	o := newOfferer(t, newTestAPI(), ps, d.relay.phoneSend, policy...)
 	offerer = o
 	mu.Unlock()
 	return o

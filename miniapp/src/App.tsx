@@ -15,6 +15,7 @@ import { ProjectScreen } from "./ui/ProjectScreen";
 import { SettingsScreen, type ScenarioOption } from "./ui/SettingsScreen";
 import { SessionScreen } from "./ui/SessionScreen";
 import { TerminalScreen } from "./ui/TerminalScreen";
+import { Notice, Page, SkeletonList } from "./ui/kit";
 
 type Route =
   | { readonly name: "chats" }
@@ -368,6 +369,20 @@ function Screen({ route, ready, services, connection, listKey, scenarios, push, 
         />
       );
     case "session":
+      // Navigating away from the list releases its session. Do not mount the
+      // conversation (and issue its first RPC) until this route reconnects.
+      if (connection?.phase !== "ready") {
+        return (
+          <Page title="Conversation" subtitle={route.projectName} onBack={back}>
+            {connection?.phase === "failed" ? (
+              <Notice tone="bad" alert title="Could not connect">
+                <p>{connection.message}</p>
+                {connection.retryable && <button type="button" className="button button-primary" onClick={retry}>Retry</button>}
+              </Notice>
+            ) : <SkeletonList rows={3} label="Connecting to computer" />}
+          </Page>
+        );
+      }
       return (
         <SessionScreen
           api={api}

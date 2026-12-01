@@ -83,7 +83,7 @@ func (r *RelayTURN) Store(servers []ICEServer, ttl time.Duration) {
 //
 // Expired credentials are reported as absent rather than handed over: a phone
 // that tried them would fail ICE for a reason it could not see. The daemon
-// re-registers on every reconnect, which is when fresh ones arrive.
+// refreshes them on the registered connection before this expiry.
 func (r *RelayTURN) Servers(context.Context) ([]ICEServer, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
