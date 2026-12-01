@@ -83,6 +83,10 @@ class DesktopTests(unittest.TestCase):
         self.window.save_name()
         wait_for(lambda: 'Received: set-name ' in self.text())
         self.assertIn('set-name ' + json.dumps('My "computer"'), self.text())
+        self.window.consume('AGENTIK_NAME:' + json.dumps('My "computer"'))
+        self.assertIn('Saved.', self.window.name_feedback.get_text())
+        self.window.consume('Name was not saved: test error')
+        self.assertIn('test error', self.window.name_feedback.get_text())
         self.window.send('status\nreset-access')
         self.assertNotIn('Received: reset-access', self.text())
 

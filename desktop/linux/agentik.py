@@ -44,11 +44,16 @@ class Window(Gtk.ApplicationWindow):
         self.state = self.label("Stopped")
         outer.pack_start(self.state, False, False, 0)
         row = Gtk.Box(spacing=10)
-        row.pack_start(self.label("Computer name"), False, False, 0)
+        outer.pack_start(self.label("This computer"), False, False, 0)
+        outer.pack_start(self.label("Name shown on your phone"), False, False, 0)
         self.name = Gtk.Entry(placeholder_text="Agentik")
+        self.name.get_accessible().set_name("Name shown on your phone")
+        self.saving_name = False
         row.pack_start(self.name, True, True, 0)
-        row.pack_start(self.button("Save name", self.save_name), False, False, 0)
+        row.pack_start(self.button("Save", self.save_name), False, False, 0)
         outer.pack_start(row, False, False, 0)
+        self.name_feedback = self.label("Choose a name you will recognize in the phone app.")
+        outer.pack_start(self.name_feedback, False, False, 0)
         top = Gtk.Box(spacing=16)
         self.qr = Gtk.Image()
         self.qr.set_size_request(240, 240)
@@ -130,6 +135,12 @@ class Window(Gtk.ApplicationWindow):
                 name = json.loads(line[len("AGENTIK_NAME:"):])
                 if isinstance(name, str):
                     self.name.set_text(name)
+                    if self.saving_name:
+                        self.name_feedback.set_text(f"Saved. Your phone will show “{name}”.")
+                        self.saving_name = False
+            elif line.startswith("Name was not saved:"):
+                self.saving_name = False
+                self.name_feedback.set_text(line.strip())
             elif line.startswith("AGENTIK_CONNECTIONS:"):
                 self.show_connections(json.loads(line[len("AGENTIK_CONNECTIONS:"):]))
             elif line.startswith("AGENTIK1:"):
@@ -209,6 +220,11 @@ class Window(Gtk.ApplicationWindow):
         self.command.set_text("")
 
     def save_name(self):
+        if self.process is None:
+            self.name_feedback.set_text("Start Agentik to save the name.")
+            return
+        self.saving_name = True
+        self.name_feedback.set_text("Saving…")
         self.send("set-name " + json.dumps(self.name.get_text()))
 
     def copy_invitation(self):

@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let state = NSTextField(labelWithString: "Starting…")
     private let command = NSTextField()
     private let computerName = NSTextField()
+    private let nameFeedback = NSTextField(labelWithString: "Choose a name you will recognize in the phone app.")
+    private var savingName = false
     private let connections = NSStackView()
     private var connectionsSnapshot = ""
     private let historySize = NSTextField(wrappingLabelWithString: "")
@@ -47,11 +49,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         content.addArrangedSubview(title)
         content.addArrangedSubview(state)
         let nameRow = NSStackView(); nameRow.orientation = .horizontal; nameRow.spacing = 10
-        nameRow.addArrangedSubview(NSTextField(labelWithString: "Computer name"))
+        let nameTitle = NSTextField(labelWithString: "This computer")
+        nameTitle.font = .systemFont(ofSize: 13, weight: .semibold)
+        content.addArrangedSubview(nameTitle)
+        let nameDescription = NSTextField(labelWithString: "Name shown on your phone")
+        nameDescription.textColor = .secondaryLabelColor
+        content.addArrangedSubview(nameDescription)
+        computerName.setAccessibilityLabel("Name shown on your phone")
         computerName.placeholderString = "Leave blank to use Agentik"
         nameRow.addArrangedSubview(computerName)
-        nameRow.addArrangedSubview(button("Save name", #selector(saveComputerName)))
+        nameRow.addArrangedSubview(button("Save", #selector(saveComputerName)))
         content.addArrangedSubview(nameRow)
+        nameFeedback.font = .systemFont(ofSize: 11)
+        nameFeedback.textColor = .secondaryLabelColor
+        content.addArrangedSubview(nameFeedback)
         nameRow.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -48).isActive = true
         let top = NSStackView(); top.orientation = .horizontal; top.spacing = 24; top.alignment = .centerY
         qr.imageScaling = .scaleProportionallyUpOrDown
@@ -180,7 +191,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             stdoutBuffer.removeSubrange(...newline)
             if line.hasPrefix("AGENTIK_NAME:") {
                 let json = String(line.dropFirst("AGENTIK_NAME:".count))
-                if let data = json.data(using: .utf8), let name = try? JSONDecoder().decode(String.self, from: data) { computerName.stringValue = name }
+                if let data = json.data(using: .utf8), let name = try? JSONDecoder().decode(String.self, from: data) { computerName.stringValue = name; if savingName { nameFeedback.stringValue = "Saved. Your phone will show “\(name)”."; savingName = false } }
+            } else if line.hasPrefix("Name was not saved:") {
+                savingName = false; nameFeedback.stringValue = line
             } else if line.hasPrefix("AGENTIK_CONNECTIONS:") {
                 showConnections(String(line.dropFirst("AGENTIK_CONNECTIONS:".count)))
             } else if line.hasPrefix("AGENTIK1:") {
@@ -298,6 +311,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if alert.runModal() == .alertSecondButtonReturn { send("reset-access"); send("connections") }
     }
     @objc private func saveComputerName() {
+        guard process?.isRunning == true else { nameFeedback.stringValue = "Start Agentik to save the name."; return }
+        savingName = true
+        nameFeedback.stringValue = "Saving…"
         guard let data = try? JSONEncoder().encode(computerName.stringValue), let json = String(data: data, encoding: .utf8) else { return }
         send("set-name " + json)
     }
