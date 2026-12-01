@@ -149,7 +149,7 @@ func TestHostedRelayTURNAllocation(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("timed out obtaining TURN credentials")
 	}
-	for _, transportMode := range []string{"udp", "tcp"} {
+	for _, transportMode := range []string{"udp", "tcp", "tls"} {
 		t.Run(transportMode, func(t *testing.T) {
 			var ice []pion.ICEServer
 			for _, s := range servers {
@@ -158,7 +158,11 @@ func TestHostedRelayTURNAllocation(t *testing.T) {
 					if !strings.HasPrefix(url, "turn:") && !strings.HasPrefix(url, "turns:") {
 						continue
 					}
-					if (transportMode == "tcp") != isTCP {
+					if transportMode == "tls" {
+						if !strings.HasPrefix(url, "turns:") {
+							continue
+						}
+					} else if (transportMode == "tcp") != isTCP {
 						continue
 					}
 					ice = append(ice, pion.ICEServer{URLs: []string{url}, Username: s.Username, Credential: s.Credential})
@@ -208,6 +212,7 @@ func TestHostedRelayTURNAllocation(t *testing.T) {
 		}
 		provider.Store(ice, time.Hour)
 		d.acc.cfg.TURNProvider = provider
+		d.acc.cfg.AllowInsecureTURN = false
 		d.acc.cfg.AllowDirectConnections = false
 		d.acc.api = pion.NewAPI()
 		phone := startPhoneUsingAPI(t, d, pion.NewAPI(), pion.ICETransportPolicyRelay)
