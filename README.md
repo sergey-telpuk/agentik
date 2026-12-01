@@ -10,7 +10,7 @@ Agentik lets you use AI coding agents installed on your computer from a Telegram
 4. Open Agentik in Telegram, scan the desktop QR code, and approve the phone in the desktop application.
 5. Create a chat, choose an available agent and model, and send a message. A working folder is optional; the default is the computer user's home directory.
 
-The [web application](https://sergey-telpuk.github.io/agentik/) is intended to run inside Telegram. Pairing requires supported Telegram secure storage; an ordinary browser is not a replacement for the Telegram client.
+The [web application](https://sergey-telpuk.github.io/agentik/) is intended to run inside Telegram. Persistent pairing requires supported Telegram storage: SecureStorage is preferred, with DeviceStorage as a fallback. An ordinary browser is not a replacement for the Telegram client.
 
 The desktop window starts the daemon automatically. Stop/Start controls it; closing the window or quitting stops it. Agentik does not install a background service or login item. Do not run a standalone daemon alongside the desktop app with the same identity.
 
@@ -49,6 +49,38 @@ Desktop history cleanup and database recreation remove Agentik chats and saved f
 Connected phones are listed in the desktop app. Disconnect closes a connection but keeps trust, so that phone can reconnect. **Reset access & new QR** revokes existing trust and requires phones to pair again. Ordinary **New QR** only renews the invitation. Local approval is required for pairing.
 
 Connections use WebRTC with an authenticated Noise session. The relay provides signaling and TURN fallback when direct connectivity is unavailable. TURN forwards encrypted traffic. Installed agents communicate with their respective providers under their own configuration and account; Agentik is not an offline model runner.
+
+## Security advantages and trust boundaries
+
+Agentik's main security advantage is reducing the infrastructure that must be trusted with your work. Compared with a design that stores transcripts or terminates remote-control encryption on an application server, Agentik keeps its history on your computer and authenticates an encrypted connection between the phone and that computer. These are architectural benefits, not a claim that Agentik is more secure than every alternative or has passed an independent security audit.
+
+| Protection | Practical benefit |
+| --- | --- |
+| Computer-owned history | Agentik does not maintain a central cloud database of your chats, tool output or terminal history. The phone fetches chats from the computer and does not persist transcripts. This reduces the amount of work content exposed by a breach of Agentik's signaling infrastructure. |
+| End-to-end encrypted remote connection | Application messages travel over a WebRTC DataChannel protected by an authenticated Noise session. TURN can forward the traffic when a direct connection is unavailable, but does not receive the session's plaintext. |
+| Pinned computer identity | Pairing pins the computer's public key. Subsequent handshakes reject a different key instead of silently trusting a replacement computer. Both peers' DTLS fingerprints are bound into the Noise handshake, so changing the underlying connection identity causes authentication to fail. |
+| Explicit admission of phones | A short-lived pairing invitation and approval on the computer are required before a new phone becomes trusted. Consumed or expired invitations cannot authorize another pairing. Knowing a computer identifier or a Telegram username alone is not authorization. |
+| Local control over access | The desktop app lists connected phones and can disconnect them individually or together. Reset access retires existing trust, invalidates outstanding invitations and requires fresh pairing. A simple disconnect intentionally does not revoke trust. |
+| Existing agent accounts | You authenticate Codex, Claude Code or Cursor Agent on your computer. Agentik does not require you to enter their provider credentials into the phone or upload them to its signaling service. |
+| No public administration server required | The desktop window controls its bundled daemon through local pipes. Remote access does not require exposing an SSH server or a desktop administration HTTP endpoint through router port forwarding. |
+
+### What each party can see
+
+- **Your computer and phone:** decrypted chat and terminal content while in use. The computer also holds Agentik history, working files and agent-owned state.
+- **The signaling service:** connection identifiers, signaling information and network metadata needed to establish connectivity. Its application code does not store transcripts or log signaling payloads. This does not imply that hosting infrastructure retains no operational metadata.
+- **A TURN operator:** network addresses, traffic timing and volume, and encrypted traffic passing through it.
+- **Telegram and the Mini App delivery infrastructure:** remain part of the client trust boundary. Agentik does not use Telegram bot messages or CloudStorage to transport or archive chat transcripts, but the client runs inside Telegram and loads web application code. Transport encryption does not protect against a compromised WebView or maliciously modified client code.
+- **Your model provider:** whatever the installed agent sends under its own configuration, permissions and provider policies. A locally running agent can still send prompts, code and tool output to a cloud model.
+
+### Limits of these protections
+
+The current SQLite history database is not encrypted by Agentik. Desktop identity keys are written to a file with owner-only permissions (`0600` on macOS/Linux); newly created identity directories use `0700`. Keys are not held in an OS keychain or hardware-backed keystore. Disk encryption, backups and the security of the operating-system account remain separate responsibilities.
+
+Phone identity and pairing records use Telegram SecureStorage where available, or DeviceStorage otherwise. The fallback must not be interpreted as offering the same secure-storage guarantees. Neither backend protects against modified Mini App code that can read the stored values; there is no fallback to browser localStorage, sessionStorage or IndexedDB for the phone's private key.
+
+A paired phone can operate agents and a terminal with the computer user's permissions. Agentik is not an operating-system sandbox, and these protections do not prevent an authorized agent or shell command from reading, changing or deleting accessible files. Compromise of either endpoint can expose plaintext and access keys.
+
+History cleanup affects Agentik's database, not agent-owned histories, backups, screenshots or provider-side records. An already open chat currently needs to be reopened to discard its stale displayed transcript after desktop cleanup. Distribution checksums help detect a mismatched download; they are not independent proof of publisher authenticity. macOS packages remain ad-hoc signed rather than Developer ID signed and notarized.
 
 ## Development
 
