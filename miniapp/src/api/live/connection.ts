@@ -55,6 +55,7 @@ export interface AttemptDeps {
   readonly markConfirmed: (computerId: string) => Promise<void>;
   readonly peekPendingPairing: (computerId: string) => PendingPairing | null;
   readonly dropPendingPairing: (computerId: string) => void;
+  readonly onComputerName?: (computerId: string, name: string) => void;
   readonly computerName: (computerId: string) => string;
   readonly recordOutcome: (computerId: string, outcome: ComputerOutcome) => void;
   readonly onReady: (computerId: string, rpc: AgentikRpcClient) => void;
@@ -321,6 +322,9 @@ export class ConnectAttempt {
     }
     if (!current()) return;
 
+    if (info.pairing_state === "paired" && typeof info.display_name === "string" && info.display_name.trim()) {
+      this.#deps.onComputerName?.(this.computerId, info.display_name.trim().slice(0, 128));
+    }
     switch (info.pairing_state) {
       case "paired":
         this.#deps.dropPendingPairing(this.computerId);

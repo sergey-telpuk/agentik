@@ -513,7 +513,7 @@ describe("live AgentikApi: tasks over the inner protocol", () => {
     expect(opened.ok && opened.value.truncated).toBe(true);
   });
 
-  it("lists the turns this phone knows when the computer does not list a session's turns yet", async () => {
+  it("does not restore phone-only turns when the computer returns none", async () => {
     const f = await fixture();
     await pinConfirmed(f);
     const only = task({ task_id: "task-9", state: "running", prompt: "mine" });
@@ -536,7 +536,7 @@ describe("live AgentikApi: tasks over the inner protocol", () => {
 
     await api.startTask(id, { projectId: "proj-1", agent: "codex", prompt: "mine", requestId: "r-9" });
     const opened = await api.getSession(id, "proj-1", "sess-1111-2222");
-    expect(opened.ok && opened.value.turns.map((t) => t.id)).toEqual(["task-9"]);
+    expect(opened.ok && opened.value.turns.map((t) => t.id)).toEqual([]);
     expect(opened.ok && opened.value.truncated).toBe(false);
   });
 
@@ -1005,10 +1005,6 @@ describe("live AgentikApi: agent selection and conversation listing", () => {
           }
         : undefined,
     );
-    // The list is requested as soon as the session is ready, for every project.
-    await until(() => daemon.requests.some((r) => r.method === "session.list"), "prefetch");
-    expect(daemon.requests.find((r) => r.method === "session.list")?.params).toEqual({});
-
     const listed = await api.listConversations(id, "proj-1");
     expect(daemon.requests.filter((r) => r.method === "session.list").at(-1)?.params).toEqual({ project_id: "proj-1" });
     expect(listed.ok && listed.value.source).toBe("computer");
@@ -1035,7 +1031,7 @@ describe("live AgentikApi: agent selection and conversation listing", () => {
     ]);
   });
 
-  it("merges a local and a computer session with the same id into one row led by the computer", async () => {
+  it("uses only computer state even when the phone remembers newer activity", async () => {
     const mine = task({ task_id: "task-9", session_id: "sess-old", state: "running", prompt: "local text", created_at: 700, updated_at: 700 });
     const { api, id } = await ready((frame) => {
       switch (frame.method) {
@@ -1061,12 +1057,12 @@ describe("live AgentikApi: agent selection and conversation listing", () => {
     const listed = await api.listConversations(id, "proj-1");
     expect(listed.ok && listed.value.conversations).toHaveLength(1);
     const row = listed.ok ? listed.value.conversations[0] : undefined;
-    // The computer owns the title and the turn count; the phone saw newer activity.
-    expect(row).toMatchObject({ sessionId: "sess-old", title: "Refactor the parser", turns: 3, latestState: "running", updatedAt: 700_000 });
+    // Every field comes from the computer; remembered activity cannot override it.
+    expect(row).toMatchObject({ sessionId: "sess-old", title: "Refactor the parser", turns: 3, latestState: "succeeded", updatedAt: 600_000 });
     expect(listed.ok && listed.value.truncated).toBe(true);
   });
 
-  it("keeps a local-only session that the computer did not list", async () => {
+  it("does not resurrect a session missing from the computer", async () => {
     const mine = task({ task_id: "task-9", session_id: "sess-new", state: "succeeded", prompt: "brand new" });
     const { api, id } = await ready((frame) => {
       switch (frame.method) {
@@ -1080,10 +1076,10 @@ describe("live AgentikApi: agent selection and conversation listing", () => {
     });
     await api.startTask(id, { projectId: "proj-1", agent: "codex", prompt: "brand new", requestId: "req-1" });
     const listed = await api.listConversations(id, "proj-1");
-    expect(listed.ok && listed.value.conversations.map((c) => c.sessionId).sort()).toEqual(["sess-new", "sess-old"]);
+    expect(listed.ok && listed.value.conversations.map((c) => c.sessionId).sort()).toEqual(["sess-old"]);
   });
 
-  it("falls back to local conversations without an error when the computer does not know session.list", async () => {
+  it("requires an updated computer instead of falling back to phone history", async () => {
     const mine = task({ task_id: "task-9", session_id: "sess-new", state: "succeeded", prompt: "brand new" });
     const { api, id, daemon } = await ready((frame) => {
       switch (frame.method) {
@@ -1096,13 +1092,13 @@ describe("live AgentikApi: agent selection and conversation listing", () => {
       }
     });
     const empty = await api.listConversations(id, "proj-1");
-    expect(empty.ok && empty.value).toEqual({ conversations: [], source: "local", truncated: false, warning: null });
+    expect(empty.ok).toBe(false);
+    expect(!empty.ok && empty.error.message).toContain("Update Agentik");
 
     await api.startTask(id, { projectId: "proj-1", agent: "codex", prompt: "brand new", requestId: "req-1" });
     const listed = await api.listConversations(id, "proj-1");
-    expect(listed.ok && listed.value.source).toBe("local");
-    expect(listed.ok && listed.value.warning).toBeNull();
-    expect(listed.ok && listed.value.conversations.map((c) => [c.sessionId, c.title, c.turns])).toEqual([["sess-new", "brand new", 1]]);
+    expect(listed.ok).toBe(false);
+    expect(!listed.ok && listed.error.message).toContain("Update Agentik");
     // The computer is not asked again during this connection.
     expect(daemon.requests.filter((r) => r.method === "session.list").length).toBeLessThanOrEqual(1);
   });
@@ -1118,10 +1114,11 @@ describe("live AgentikApi: agent selection and conversation listing", () => {
         : undefined,
     );
     const listed = await api.listConversations(id, "proj-1");
-    expect(listed.ok && listed.value).toEqual({ conversations: [], source: "local", truncated: false, warning: null });
+    expect(listed.ok).toBe(false);
+    expect(!listed.ok && listed.error.message).toContain("Update Agentik");
   });
 
-  it("shows local conversations with a warning when listing fails for another reason", async () => {
+  it("reports a computer listing failure without returning phone history", async () => {
     const mine = task({ task_id: "task-9", session_id: "sess-new", state: "succeeded", prompt: "brand new" });
     const { api, id } = await ready((frame) => {
       switch (frame.method) {
@@ -1135,9 +1132,8 @@ describe("live AgentikApi: agent selection and conversation listing", () => {
     });
     await api.startTask(id, { projectId: "proj-1", agent: "codex", prompt: "brand new", requestId: "req-1" });
     const listed = await api.listConversations(id, "proj-1");
-    expect(listed.ok && listed.value.source).toBe("local");
-    expect(listed.ok && listed.value.warning).toContain("failed to list sessions");
-    expect(listed.ok && listed.value.conversations.map((c) => c.sessionId)).toEqual(["sess-new"]);
+    expect(listed.ok).toBe(false);
+    expect(!listed.ok && listed.error.message).toContain("failed to list sessions");
   });
 });
 

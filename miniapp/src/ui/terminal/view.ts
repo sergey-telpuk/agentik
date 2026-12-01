@@ -16,6 +16,8 @@ export interface TerminalView {
   /** Fits the emulator to its container and reports the resulting size. */
   fit(): TerminalSize;
   focus(): void;
+  selection?(): string;
+  setFontSize?(size: number): void;
   dispose(): void;
 }
 

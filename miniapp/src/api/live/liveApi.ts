@@ -11,9 +11,9 @@
  * - `listTasks` returns only the tasks this phone started or opened since the
  *   app was opened (refreshed live). `listConversations` is the project
  *   screen's source: it asks the computer for its session list (`session.list`)
- *   and merges it with those local tasks by session id. A computer without the
- *   method keeps the local-only behaviour. Conversation text is held in memory
- *   for the current run only and never persisted on the phone.
+ *   without supplementing it with phone state. A computer without the method
+ *   must be updated. Displayed conversation text is held in memory only and
+ *   never persisted on the phone.
  * - The computer reports no display name, so computers are named from their id.
  * - Revoked/replaced/offline outcomes are remembered in memory only; pins
  *   persist just `unconfirmed`/`confirmed`.
@@ -30,7 +30,6 @@ import type { PhoneIdentityStore } from "../../storage/phoneIdentity";
 import type { PinnedDevice, PinnedDeviceStore, StoreErrorCode } from "../../storage/pinnedDevices";
 import type { TelegramRuntime } from "../../telegram/runtime";
 import { detectWebRtc, type WebRtcSupport } from "../../webrtc/support";
-import { conversationsFromTasks, mergeConversations } from "../conversations";
 import { isFinalState } from "../taskState";
 import {
   MAX_PROMPT_LENGTH,
@@ -117,8 +116,8 @@ function storeErrorCode(code: StoreErrorCode): ApiErrorCode {
   }
 }
 
-function nameFor(computerId: string): string {
-  return `Computer ${computerId.slice(0, 4).toUpperCase()}`;
+function nameFor(): string {
+  return "Agentik";
 }
 
 const OUTCOME_STATUS: Readonly<Record<ComputerOutcome, ComputerStatus>> = {
@@ -130,6 +129,8 @@ const OUTCOME_STATUS: Readonly<Record<ComputerOutcome, ComputerStatus>> = {
 
 export function createLiveApi(options: LiveApiOptions): AgentikApi {
   const now = options.now ?? (() => Date.now());
+  const computerNames = new Map<string, string>();
+  const computerName = (id: string) => computerNames.get(id) ?? nameFor();
   const pending = new Map<string, PendingPairing>();
   const outcomes = new Map<string, { status: ComputerStatus; lastSeenAt: number | null }>();
   const attempts = new Map<string, ConnectAttempt>();
@@ -137,8 +138,6 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
   const tasks = new Map<string, KnownTask>();
   const lastSeq = new Map<string, number>();
   const requests = new Map<string, string>();
-  /** The computer's own conversation rows seen in this run, by computer then session id. */
-  const computerConversations = new Map<string, Map<string, ConversationSummary>>();
   /** Computers that answered `session.list` as unknown or legacy during their current connection. */
   const listingUnsupported = new Set<string>();
 
@@ -153,7 +152,7 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
       known?.status ?? (device.state === "confirmed" ? "online" : "pending_confirmation");
     return {
       id: device.deviceId,
-      name: nameFor(device.deviceId),
+      name: computerName(device.deviceId),
       status,
       lastSeenAt: known?.lastSeenAt ?? null,
       relayUrl: device.relayUrl,
@@ -243,23 +242,8 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
     }
   }
 
-  function rememberComputerRows(computerId: string, rows: readonly ConversationSummary[], projectId?: string): void {
-    const known = computerConversations.get(computerId) ?? new Map<string, ConversationSummary>();
-    for (const [id, row] of known) if (projectId === undefined || row.projectId === projectId) known.delete(id);
-    for (const row of rows) known.set(row.sessionId, row);
-    computerConversations.set(computerId, known);
-  }
-
   function onReady(computerId: string, rpc: AgentikRpcClient): void {
     for (const listener of readyListeners.get(computerId) ?? []) listener(rpc);
-    // Warm the conversation list as soon as the secure session is ready, so
-    // the project screen can show past conversations even if its own request fails.
-    void fetchComputerList(computerId, rpc).then((list) => {
-      if (list.kind !== "ok") return;
-      const known = computerConversations.get(computerId) ?? new Map<string, ConversationSummary>();
-      for (const row of list.rows) known.set(row.sessionId, row);
-      computerConversations.set(computerId, known);
-    });
   }
 
   function addReadyListener(computerId: string, listener: (rpc: AgentikRpcClient) => void): () => void {
@@ -302,7 +286,6 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
       attempts.delete(computerId);
       pending.delete(computerId);
       outcomes.delete(computerId);
-      computerConversations.delete(computerId);
       listingUnsupported.delete(computerId);
       forgetTasksOf(computerId);
       const removed = await options.store.remove(computerId);
@@ -332,7 +315,8 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
           },
           peekPendingPairing: (id) => pending.get(id) ?? null,
           dropPendingPairing: (id) => pending.delete(id),
-          computerName: nameFor,
+          computerName,
+          onComputerName: (id, name) => computerNames.set(id, name),
           recordOutcome: (id, outcome) => {
             const previous = outcomes.get(id)?.lastSeenAt ?? null;
             outcomes.set(id, { status: OUTCOME_STATUS[outcome], lastSeenAt: outcome === "online" ? now() : previous });
@@ -369,7 +353,7 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
       if (trimmed === "") return fail("invalid", "Enter the folder to add.");
       return call(computerId, async (rpc): Promise<Project> => {
         const added = await rpc.addProject(trimmed, name);
-        return { id: added.project_id, name: added.name, activeTasks: 0 };
+        return { id: added.project_id, name: added.name, path: added.path ?? trimmed, activeTasks: 0 };
       });
     },
 
@@ -386,6 +370,7 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
         return projects.map((p) => ({
           id: p.project_id,
           name: p.name,
+          ...(p.path ? { path: p.path } : {}),
           activeTasks: [...tasks.values()].filter(
             (t) => t.computerId === computerId && t.view.project_id === p.project_id && !isFinalState(taskSummaryFromView(t.view, 0).state),
           ).length,
@@ -408,34 +393,14 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
 
     async listConversations(computerId, projectId) {
       return call(computerId, async (rpc): Promise<ConversationListing> => {
-        const [mine, listed] = await Promise.all([
-          refreshedLocalTasks(computerId, projectId, rpc),
-          fetchComputerList(computerId, rpc, projectId),
-        ]);
-        const local = conversationsFromTasks(
-          mine.map((t) => taskSummaryFromView(t.view, lastSeq.get(t.view.task_id) ?? 0)),
-        );
-        if (listed.kind === "ok") {
-          rememberComputerRows(computerId, listed.rows, projectId);
-          return {
-            conversations: mergeConversations(listed.rows, local),
-            source: "computer",
-            truncated: listed.truncated,
-            warning: null,
-          };
-        }
-        if (listed.kind === "unsupported") {
-          return { conversations: mergeConversations([], local), source: "local", truncated: false, warning: null };
-        }
-        // The computer refused this phone: that is not a listing problem.
-        const failure = apiErrorFrom(listed.error);
-        if (failure.code === "revoked") throw listed.error;
-        const cached = [...(computerConversations.get(computerId)?.values() ?? [])].filter((row) => row.projectId === projectId);
+        const listed = await fetchComputerList(computerId, rpc, projectId);
+        if (listed.kind === "unsupported") throw new Error("Update Agentik on the computer to load chat history.");
+        if (listed.kind === "failed") throw listed.error;
         return {
-          conversations: mergeConversations(cached, local),
-          source: "local",
-          truncated: false,
-          warning: failure.message,
+          conversations: [...listed.rows].sort((a, b) => b.updatedAt - a.updatedAt),
+          source: "computer",
+          truncated: listed.truncated,
+          warning: null,
         };
       });
     },
@@ -449,11 +414,6 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
         const opened = await rpc.openSession({ project_id: projectId, session_id: sessionId });
         const turns = new Map<string, TaskSummary>();
         for (const view of opened.tasks ?? []) turns.set(view.task_id, remember(computerId, view));
-        // A computer that does not list turns yet still knows the ones this phone started.
-        for (const known of tasks.values()) {
-          if (known.computerId !== computerId || known.view.session_id !== sessionId || turns.has(known.view.task_id)) continue;
-          turns.set(known.view.task_id, taskSummaryFromView(known.view, lastSeq.get(known.view.task_id) ?? 0));
-        }
         return {
           sessionId: opened.session_id,
           projectId: opened.project_id,
@@ -472,7 +432,6 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
             lastSeq.delete(taskId);
           }
         }
-        computerConversations.delete(computerId);
         return null;
       });
     },
@@ -488,7 +447,6 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
             lastSeq.delete(taskId);
           }
         }
-        computerConversations.get(computerId)?.delete(sessionId);
         return null;
       });
     },
@@ -649,7 +607,6 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
       tasks.clear();
       lastSeq.clear();
       requests.clear();
-      computerConversations.clear();
       listingUnsupported.clear();
       // resetAll does not validate the stored index, so this also recovers a corrupt one.
       const reset = await options.store.resetAll();

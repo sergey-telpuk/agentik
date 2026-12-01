@@ -113,7 +113,7 @@ func TestCursorCompletionAndCancellation(t *testing.T) {
 			a := Adapter{ID: "cursor-agent", Binary: os.Args[0]}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			active, err := a.StartTurn(ctx, codex.StartTurnRequest{ProjectRoot: t.TempDir(), Prompt: "--untrusted text"}, codex.TurnCallbacks{})
+			active, err := a.StartTurn(ctx, codex.StartTurnRequest{ProjectRoot: t.TempDir(), Prompt: "--untrusted text"}, codex.TurnCallbacks{OnApproval: func(context.Context, codex.ApprovalRequest) (bool, error) { return true, nil }})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -157,5 +157,33 @@ func TestInstalledClaude(t *testing.T) {
 	continued := second.Wait()
 	if continued.Status != codex.OutcomeSucceeded || !strings.Contains(continued.ResultText, "AGENTIK_OK") || continued.ThreadID != result.ThreadID {
 		t.Fatalf("resume: %+v", continued)
+	}
+}
+
+func TestCursorDoesNotStartWithoutWorkspaceApproval(t *testing.T) {
+	a := Adapter{ID: "cursor-agent", Binary: "does-not-exist"}
+	active, err := a.StartTurn(context.Background(), codex.StartTurnRequest{ProjectRoot: t.TempDir()}, codex.TurnCallbacks{OnApproval: func(context.Context, codex.ApprovalRequest) (bool, error) { return false, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := active.Wait()
+	if result.Status != codex.OutcomeFailed || !strings.Contains(result.Error, "not approved") {
+		t.Fatalf("%+v", result)
+	}
+}
+func TestInstalledCursor(t *testing.T) {
+	if os.Getenv("AGENTIK_TEST_CURSOR") == "" {
+		t.Skip("explicit local smoke test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	a := Adapter{ID: "cursor-agent", Binary: "cursor-agent"}
+	active, err := a.StartTurn(ctx, codex.StartTurnRequest{ProjectRoot: t.TempDir(), Prompt: "Reply exactly AGENTIK_OK. Do not use any tools.", Model: "auto"}, codex.TurnCallbacks{OnApproval: func(context.Context, codex.ApprovalRequest) (bool, error) { return true, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := active.Wait()
+	if result.Status != codex.OutcomeSucceeded || !strings.Contains(result.ResultText, "AGENTIK_OK") {
+		t.Fatalf("%+v", result)
 	}
 }

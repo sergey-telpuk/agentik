@@ -42,6 +42,7 @@ export interface TaskView {
 }
 
 export interface ProjectInfo {
+  readonly path?: string;
   readonly project_id: string;
   readonly name: string;
   readonly agents: readonly string[];
@@ -113,6 +114,7 @@ export interface SessionEventView {
 }
 
 export interface DeviceInfoResult {
+  readonly display_name?: string;
   readonly device_id: string;
   readonly paired: boolean;
   readonly pairing_state: "unpaired" | "awaiting_local_approval" | "paired" | "revoked";
@@ -158,6 +160,7 @@ export interface BrowseResult {
 }
 
 export interface ProjectAddResult {
+  readonly path?: string;
   readonly project_id: string;
   readonly name: string;
   readonly agents: readonly string[];

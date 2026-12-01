@@ -19,6 +19,7 @@ function harness() {
   listComputers: async () => ({ ok: true, value: [{ id: "pc", name: "My computer", status: "online" }] }),
   connect: vi.fn((_id: string, callback: typeof onState) => { onState = callback; return disconnect; }),
   listProjects,
+  browse: async () => ({ ok: true, value: { path: "/Users/demo", parent: "/Users", directories: [] } }),
   listAgents: async () => ({ ok: true, value: [] }),
  } as unknown as AgentikApi;
  return { api, disconnect, listProjects, emit: (state: ConnectionState) => onState(state) };
@@ -33,6 +34,7 @@ it("opens a new secure session before loading new-chat folders and releases it o
  expect(h.listProjects).toHaveBeenCalledWith("pc");
  expect(container.querySelector("textarea")).not.toBeNull();
  expect(container.textContent).toContain("Home");
+ expect(container.textContent).toContain("/Users/demo");
  await act(async () => root.render(null));
  expect(h.disconnect).toHaveBeenCalledOnce();
 });

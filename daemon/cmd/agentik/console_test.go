@@ -99,3 +99,15 @@ func TestHumanSince(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectionRowsMatchAuthenticatedPhone(t *testing.T) {
+	rows := connectionRows([]webrtc.PeerStat{{ConnectionID: "one", Open: true}, {ConnectionID: "two"}}, []pairing.TrustedClient{{ID: 7, Label: "My phone", NoisePublicKey: []byte("known")}}, func(id string) []byte {
+		if id == "one" {
+			return []byte("known")
+		}
+		return nil
+	})
+	if len(rows) != 2 || rows[0].Label != "My phone" || rows[0].ID != "one" || rows[1].Status != "Connecting" {
+		t.Fatalf("%+v", rows)
+	}
+}

@@ -58,6 +58,7 @@ type EventSink func(eventName string, data any)
 
 // Config configures the Stage 2 local runtime service.
 type Config struct {
+	DisplayName func() string
 	DB          *storage.DB
 	Identity    *identity.Identity
 	Pairing     *pairing.Service
@@ -98,6 +99,7 @@ func (w *approvalWaiter) resolve(decision bool) {
 // Service coordinates projects, sessions, tasks, approvals, events, and
 // startup crash recovery on the local computer.
 type Service struct {
+	displayName      func() string
 	db               *storage.DB
 	identity         *identity.Identity
 	pairing          *pairing.Service
@@ -158,6 +160,7 @@ func NewService(ctx context.Context, cfg Config) (*Service, error) {
 
 	baseCtx, cancel := context.WithCancel(context.Background())
 	svc := &Service{
+		displayName:      cfg.DisplayName,
 		db:               cfg.DB,
 		identity:         cfg.Identity,
 		pairing:          cfg.Pairing,
@@ -524,11 +527,16 @@ func (s *Service) handleAuthTelegram(ctx context.Context, sess *secure.ManagedSe
 func (s *Service) handleDeviceInfo(ctx context.Context, sess *secure.ManagedSession, peerStatic []byte, req InboundRequest) {
 	_, err := s.pairing.VerifyTrustedClient(ctx, peerStatic)
 	if err == nil {
+		name := "Agentik"
+		if s.displayName != nil {
+			name = s.displayName()
+		}
 		caps := make([]string, 0, len(s.agents))
 		for name := range s.agents {
 			caps = append(caps, name)
 		}
 		s.sendResult(ctx, sess, req.RequestID, DeviceInfoResult{
+			DisplayName:  name,
 			DeviceID:     s.identity.DeviceIDString(),
 			Paired:       true,
 			PairingState: "paired",
@@ -562,6 +570,7 @@ func (s *Service) handleProjectList(ctx context.Context, sess *secure.ManagedSes
 	for _, p := range list {
 		out = append(out, ProjectInfo{
 			ProjectID: p.ID,
+			Path:      p.Root,
 			Name:      p.Name,
 			Agents:    []string{p.AllowedAgent},
 		})
@@ -710,6 +719,7 @@ func (s *Service) handleProjectAdd(ctx context.Context, sess *secure.ManagedSess
 	}
 	s.sendResult(ctx, sess, req.RequestID, ProjectInfo{
 		ProjectID: added.ID,
+		Path:      added.Root,
 		Name:      added.Name,
 		Agents:    []string{added.AllowedAgent},
 	})

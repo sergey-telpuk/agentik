@@ -95,9 +95,9 @@ type TaskView struct {
 	Model string `json:"model"`
 }
 
-// ProjectInfo is the wire view of a configured local project. Paths are
-// intentionally omitted: clients select projects solely by project_id.
+// ProjectInfo includes a display path; execution still resolves project_id locally.
 type ProjectInfo struct {
+	Path      string   `json:"path"`
 	ProjectID string   `json:"project_id"`
 	Name      string   `json:"name"`
 	Agents    []string `json:"agents"`
@@ -131,6 +131,7 @@ type SessionEventView struct {
 
 // DeviceInfoResult describes the connected daemon and pairing state.
 type DeviceInfoResult struct {
+	DisplayName  string   `json:"display_name,omitempty"`
 	DeviceID     string   `json:"device_id"`
 	Paired       bool     `json:"paired"`
 	PairingState string   `json:"pairing_state"`

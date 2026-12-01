@@ -19,7 +19,7 @@ function Branch({ api, computerId, busy, onSelect, path, name, initial }: Props 
  return <li>
   <div className="folder-tree-row">
    <button type="button" className="button button-ghost" aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${name}`} disabled={loading} onClick={() => void expand()}>{open ? "▾" : "▸"}</button>
-   <button type="button" className="folder-tree-name" title={path} disabled={busy} onClick={() => onSelect(path)}>📁 {name}</button>
+   <button type="button" className="folder-tree-name" title={path} disabled={busy} onClick={() => onSelect(path)}>📁 {name}<span className="folder-full-path">{path}</span></button>
   </div>
   {open && <><p className="hint" role={error ? "alert" : undefined}>{loading ? "Loading…" : error}</p>
    {listing !== null && <ul>{listing.directories.map(d => <Branch key={d.path} api={api} computerId={computerId} busy={busy} onSelect={onSelect} path={d.path} name={d.name} />)}{listing.directories.length === 0 && <li className="hint">No subfolders</li>}</ul>}

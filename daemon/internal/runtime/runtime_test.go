@@ -460,14 +460,14 @@ func TestPairingTaskIdempotencyEventsResumeAndChanges(t *testing.T) {
 	phoneKey, _ := ecdh.X25519().GenerateKey(rand.Reader)
 	pc := pairPhone(t, h, phoneKey)
 
-	// project.list returns project IDs only (never filesystem paths).
+	// Authorized phones receive display paths; execution still uses project IDs.
 	projResp, _ := h.call(pc, "req-proj", "project.list", map[string]any{})
 	if !projResp.OK {
 		t.Fatalf("project.list failed: %+v", projResp.Error)
 	}
 	rawProj, _ := json.Marshal(projResp.Result)
-	if contains(string(rawProj), h.projDirA) {
-		t.Fatalf("project.list leaked filesystem path %q in %s", h.projDirA, rawProj)
+	if !contains(string(rawProj), `"path":`) || !contains(string(rawProj), `"project_id":"proj-a"`) {
+		t.Fatalf("project.list omitted display path or project identity: %s", rawProj)
 	}
 
 	// Start task with request_id "req-task-1".

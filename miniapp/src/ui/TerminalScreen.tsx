@@ -26,8 +26,8 @@ type Phase =
 const KEYS: readonly { readonly label: string; readonly name: string; readonly data: string }[] = [
   { label: "Esc", name: "Escape", data: "\x1b" },
   { label: "Tab", name: "Tab", data: "\t" },
-  { label: "^C", name: "Control C", data: "\x03" },
-  { label: "^D", name: "Control D", data: "\x04" },
+  { label: "Ctrl+C", name: "Control C", data: "\x03" },
+  { label: "Ctrl+D", name: "Control D", data: "\x04" },
   { label: "↑", name: "Arrow up", data: "\x1b[A" },
   { label: "↓", name: "Arrow down", data: "\x1b[B" },
   { label: "←", name: "Arrow left", data: "\x1b[D" },
@@ -59,6 +59,15 @@ export function closedText(closed: TerminalClosed): string {
 
 export function TerminalScreen({ api, computerId, projectId, projectName, createView = createXtermView, onBack }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const [command, setCommand] = useState("");
+  const [fontSize, setFontSize] = useState(14);
+  const [viewportHeight, setViewportHeight] = useState(() => window.visualViewport?.height ?? window.innerHeight);
+  useEffect(() => {
+    const update = () => setViewportHeight(window.visualViewport?.height ?? window.innerHeight);
+    window.visualViewport?.addEventListener("resize", update);
+    window.addEventListener("resize", update);
+    return () => { window.visualViewport?.removeEventListener("resize", update); window.removeEventListener("resize", update); };
+  }, []);
   const [phase, setPhase] = useState<Phase>({ kind: "opening" });
   const [notice, setNotice] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -134,12 +143,13 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
       });
       if (!endedRef.current) setPhase({ kind: "open" });
       window.addEventListener("resize", onResize);
-      created.focus();
+      window.visualViewport?.addEventListener("resize", onResize);
     })();
 
     return () => {
       disposed = true;
       window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
       clearTimeout(resizeTimer);
       offData?.();
       offStream?.();
@@ -168,6 +178,8 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
 
   const reopen = useCallback(() => {
     setNotice(null);
+    setCommand("");
+    setFontSize(14);
     setPhase({ kind: "opening" });
     setAttempt((n) => n + 1);
   }, []);
@@ -176,6 +188,26 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
     queueRef.current?.push(data);
     viewRef.current?.focus();
   };
+
+  async function pasteCommand() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if ([...text].some(char => char.charCodeAt(0) < 32 && char !== "\t")) { setNotice("Paste one command at a time into the command field."); return; }
+      setCommand(text); setNotice(null);
+    } catch { setNotice("Clipboard access is unavailable. Use Paste from your keyboard in the command field."); }
+  }
+  async function copySelection() {
+    const text = viewRef.current?.selection?.() ?? "";
+    if (!text) { setNotice("Select terminal output first, then tap Copy."); return; }
+    try { await navigator.clipboard.writeText(text); setNotice(null); }
+    catch { setNotice("Use your device's Copy action on selected output."); }
+  }
+  function changeFont(delta: number) {
+    const size = Math.max(10, Math.min(22, fontSize + delta));
+    setFontSize(size); viewRef.current?.setFontSize?.(size);
+    const fitted = viewRef.current?.fit(); const id = sessionRef.current;
+    if (fitted && id) void api.resizeTerminal(computerId, id, fitted.cols, fitted.rows);
+  }
 
   const status =
     phase.kind === "open"
@@ -189,13 +221,9 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
       title="Terminal"
       subtitle={projectName}
       onBack={onBack}
-      actions={<StatusChip tone={status.tone} label={status.label} pulse={phase.kind === "opening"} />}
+      actions={<><StatusChip tone={status.tone} label={status.label} pulse={phase.kind === "opening"} />{phase.kind === "open" && <button type="button" className="button button-ghost" onClick={() => void close()}>Close terminal</button>}</>}
       footer={
-        phase.kind === "open" ? (
-          <button type="button" className="button button-destructive-outline button-block" onClick={() => void close()}>
-            Close terminal
-          </button>
-        ) : phase.kind === "closed" || phase.kind === "error" ? (
+        phase.kind === "closed" || phase.kind === "error" ? (
           <button type="button" className="button button-primary button-block" onClick={reopen}>
             Open a new terminal
           </button>
@@ -217,16 +245,28 @@ export function TerminalScreen({ api, computerId, projectId, projectName, create
           <p>{notice}</p>
         </Notice>
       )}
+      <section className="terminal-workspace" style={{ height: Math.max(240, viewportHeight - 190) }}>
       <div ref={hostRef} className="terminal-host" aria-label="Terminal output" />
       {phase.kind === "open" && (
-        <div className="terminal-keys" role="toolbar" aria-label="Special keys">
+        <><div className="terminal-tools" role="toolbar" aria-label="Terminal tools">
+          <button className="button button-small" type="button" onClick={() => viewRef.current?.focus()}>Keyboard</button>
+          <button className="button button-small" type="button" onClick={() => void pasteCommand()}>Paste</button>
+          <button className="button button-small" type="button" onClick={() => void copySelection()}>Copy</button>
+          <button className="button button-small" type="button" aria-label="Smaller terminal text" disabled={fontSize <= 10} onClick={() => changeFont(-1)}>A−</button>
+          <button className="button button-small" type="button" aria-label="Larger terminal text" disabled={fontSize >= 22} onClick={() => changeFont(1)}>A+</button>
+        </div><div className="terminal-keys" role="toolbar" aria-label="Special keys">
           {KEYS.map((key) => (
-            <button key={key.name} type="button" className="button button-small terminal-key" aria-label={key.name} onClick={() => sendKey(key.data)}>
+            <button key={key.name} type="button" className="button button-small terminal-key" aria-label={key.name} onPointerDown={e => e.preventDefault()} onClick={() => sendKey(key.data)}>
               {key.label}
             </button>
           ))}
         </div>
+        <form className="terminal-command" onSubmit={e => { e.preventDefault(); if (command) { queueRef.current?.push(command + "\r"); setCommand(""); } }}>
+          <input aria-label="Command input" placeholder="Type a command…" value={command} onChange={e => setCommand(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="send" />
+          <button type="submit" className="button button-primary" disabled={!command}>Enter</button>
+        </form></>
       )}
+      </section>
       <p className="hint">
         A full shell on the computer in this project folder, running as your user. It ends when you leave this screen,
         lose the connection, or after 30 minutes without activity.

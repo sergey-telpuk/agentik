@@ -36,7 +36,7 @@ type State =
   | { readonly kind: "ready"; readonly rows: readonly Row[]; readonly warning: string | null }
   | { readonly kind: "error"; readonly message: string };
 
-/** How often the list refreshes while an agent is working. */
+/** Refresh from the computer even when idle, so desktop deletion is reflected. */
 const REFRESH_MS = 2000;
 
 /**
@@ -165,13 +165,12 @@ export function ChatsScreen({ api, now, onOpen, onNew, onSettings, onComputers }
       : allFailed
         ? { kind: "error", message: Object.values(connectionErrors).join(" ") }
         : state;
-  const rows = effective.kind === "ready" ? effective.rows : [];
-  const hasActive = rows.some((r) => !isFinalState(r.latestState));
+  const rows = effective.kind === "ready" ? effective.rows.filter(row => readyIds.includes(row.computerId)) : [];
   useEffect(() => {
-    if (!hasActive) return;
+    if (readyIds.length === 0) return;
     const timer = setInterval(() => setTick((n) => n + 1), REFRESH_MS);
     return () => clearInterval(timer);
-  }, [hasActive]);
+  }, [readyIds]);
 
   // Only worth naming the folder when conversations are spread across several.
   const manyProjects = new Set(rows.map((r) => r.projectId)).size > 1;

@@ -8,6 +8,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -159,6 +160,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return err
 	}
 
+	settings, err := loadDeviceSettings(store.Dir())
+	if err != nil {
+		return err
+	}
 	db, err := storage.Open(ctx, storage.DefaultPath(store.Dir()))
 	if err != nil {
 		return err
@@ -322,13 +327,14 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		id,
 		pairSvc,
 		runtime.Config{
-			DB:       db,
-			Identity: id,
-			Pairing:  pairSvc,
-			Projects: cat,
-			Agents:   adapters,
-			Catalog:  catalog,
-			Terminal: terminal.Config{Logf: logLine},
+			DB:          db,
+			DisplayName: settings.displayName,
+			Identity:    id,
+			Pairing:     pairSvc,
+			Projects:    cat,
+			Agents:      adapters,
+			Catalog:     catalog,
+			Terminal:    terminal.Config{Logf: logLine},
 		},
 		acceptor,
 		acceptor.Prologue,
@@ -561,6 +567,63 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 						logLine("History maintenance completed. Devices remain paired.")
 					}
 				}(cmd == "rebuild-history")
+			case cmd == "get-name":
+				data, _ := json.Marshal(settings.displayName())
+				logLine("AGENTIK_NAME:%s", data)
+			case strings.HasPrefix(cmd, "set-name "):
+				var name string
+				if err := json.Unmarshal([]byte(strings.TrimPrefix(cmd, "set-name ")), &name); err != nil {
+					logLine("Invalid name.")
+					continue
+				}
+				if err := settings.save(name); err != nil {
+					logLine("Name was not saved: %v", err)
+					continue
+				}
+				data, _ := json.Marshal(settings.displayName())
+				logLine("AGENTIK_NAME:%s", data)
+			case cmd == "reset-access":
+				if err := pairSvc.ResetAccess(runCtx); err != nil {
+					logLine("Access reset failed: %v", err)
+					continue
+				}
+				currentPending = nil
+				for _, peer := range acceptor.Peers() {
+					acceptor.CloseConnection(peer.ConnectionID)
+				}
+				logLine("Phone access reset. Old invitations no longer work. Scan the new QR and approve each phone again.")
+				if _, err := printInvitation(runCtx, pairSvc, normalizedRelay, *pairTTL, &outMu, out); err != nil {
+					logLine("New QR failed: %v", err)
+				}
+			case cmd == "connections":
+				clients, err := pairSvc.ListTrustedClients(runCtx)
+				if err != nil {
+					logLine("connections error: %v", err)
+					continue
+				}
+				rows := connectionRows(acceptor.Peers(), clients, func(id string) []byte {
+					if session, ok := hub.Manager().Session(id); ok {
+						return session.PeerStatic()
+					}
+					return nil
+				})
+				data, err := json.Marshal(rows)
+				if err == nil {
+					logLine("AGENTIK_CONNECTIONS:%s", data)
+				}
+			case cmd == "disconnect-all":
+				for _, peer := range acceptor.Peers() {
+					acceptor.CloseConnection(peer.ConnectionID)
+				}
+				logLine("All current phone connections closed. Pairings are kept.")
+			case strings.HasPrefix(cmd, "disconnect "):
+				connectionID := strings.TrimSpace(strings.TrimPrefix(cmd, "disconnect "))
+				if !transport.ValidConnectionID(connectionID) {
+					logLine("Invalid connection id.")
+					continue
+				}
+				acceptor.CloseConnection(connectionID)
+				logLine("Phone connection closed. Pairing is kept.")
 			case cmd == "clients":
 				clients, err := pairSvc.ListTrustedClients(runCtx)
 				if err != nil {

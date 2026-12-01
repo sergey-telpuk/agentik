@@ -7,7 +7,7 @@ export function mountXterm(container: HTMLElement): TerminalView {
   const term = new Terminal({
     cursorBlink: true,
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
-    fontSize: 13,
+    fontSize: 14,
     scrollback: 5000,
     theme: { background: "#1e1e1e", foreground: "#e6e6e6" },
     // Output is untrusted: OSC 8 hyperlinks must not navigate the Mini App.
@@ -35,6 +35,8 @@ export function mountXterm(container: HTMLElement): TerminalView {
     },
     fit,
     focus: () => term.focus(),
+    selection: () => term.getSelection(),
+    setFontSize: (size) => { term.options.fontSize = size; },
     dispose: () => term.dispose(),
   };
 }

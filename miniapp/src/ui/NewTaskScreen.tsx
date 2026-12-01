@@ -11,6 +11,7 @@ interface Props {
   readonly computerName: string;
   readonly projectId: string;
   readonly projectName: string;
+  readonly projectPath?: string;
   /** Offered as a picker when the conversation is started from the home screen. */
   readonly projects?: readonly Project[];
   readonly onFolderSelected?: (project: Project) => void;
@@ -28,6 +29,7 @@ export function NewTaskScreen({
   computerName,
   projectId,
   projectName,
+  projectPath,
   projects,
   onProject,
   onFolderSelected,
@@ -143,6 +145,7 @@ export function NewTaskScreen({
           <section className="field">
             <h3>Working folder</h3>
             <p>{projectId === "" ? "Home — default" : projectName}</p>
+            {projectPath && <p className="folder-full-path">{projectPath}</p>}
             <p className="hint">You can start chatting right away. To work on a project, choose its folder.</p>
             <button type="button" className="button button-secondary" disabled={busy || choosingFolder} onClick={() => setShowFolders(v => !v)}>{showFolders ? "Hide folders" : "Choose folder"}</button>
             {projectId !== "" && <button type="button" className="button button-ghost" disabled={busy || choosingFolder} onClick={() => onProject("")}>Use Home</button>}
@@ -217,7 +220,7 @@ export function NewTaskScreen({
         )}
 
         <p className="hint">
-          {`Runs on ${computerName}${projectId === "" ? " in your home directory" : ` in ${projectName}`}. ${agent !== "cursor-agent" ? "You approve sensitive operations here." : "Uses your installed CLI permissions. Requests needing new permission are denied; use Terminal to handle them on the computer."}`}
+          {`Runs on ${computerName}${projectId === "" ? " in your home directory" : ` in ${projectName}`}. ${agent !== "cursor-agent" ? "You approve sensitive operations here." : "Approve folder access here. Tool permissions follow your installed Cursor CLI settings; use Terminal to configure them."}`}
         </p>
 
         {error !== null && (

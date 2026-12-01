@@ -136,6 +136,22 @@ describe("TerminalScreen", () => {
     });
   });
 
+  it("keeps a command local until Enter is pressed, then sends it once", async () => {
+    const fake = fakeApi();
+    await render(fake, new FakeView());
+    const input = container.querySelector<HTMLInputElement>('[aria-label="Command input"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "printf hello");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(fake.inputs).toEqual([]);
+    await act(async () => {
+      input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(fake.inputs).toEqual(["term_1:printf hello\r"]));
+    });
+    expect(input.value).toBe("");
+  });
+
   it("writes output chunks in the order they arrive", async () => {
     const fake = fakeApi();
     const view = new FakeView();

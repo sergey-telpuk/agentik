@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -88,4 +89,33 @@ func printStatus(out io.Writer, src statusSource, now time.Time) {
 		fmt.Fprintf(out, "  Paired phones:     %d\n", active)
 	}
 	fmt.Fprintln(out)
+}
+
+// Connection rows expose display information only, never key material.
+type connectionRow struct {
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Status string `json:"status"`
+}
+
+func connectionRows(peers []webrtc.PeerStat, clients []pairing.TrustedClient, keyFor func(string) []byte) []connectionRow {
+	rows := make([]connectionRow, 0, len(peers))
+	for _, peer := range peers {
+		row := connectionRow{ID: peer.ConnectionID, Label: "Phone", Status: "Connecting"}
+		if peer.Open {
+			row.Status = "Connected"
+		}
+		key := keyFor(peer.ConnectionID)
+		for _, client := range clients {
+			if len(key) > 0 && bytes.Equal(key, client.NoisePublicKey) {
+				row.Label = client.Label
+				if row.Label == "" {
+					row.Label = fmt.Sprintf("Phone #%d", client.ID)
+				}
+				break
+			}
+		}
+		rows = append(rows, row)
+	}
+	return rows
 }

@@ -1,6 +1,6 @@
 .terminal-host {
-  height: min(60vh, 520px);
-  min-height: 220px;
+  flex: 1;
+  min-height: 100px;
   padding: 6px;
   overflow: hidden;
   border-radius: 10px;
@@ -12,10 +12,19 @@
   gap: 6px;
   overflow-x: auto;
   padding-bottom: 2px;
+  flex-shrink: 0;
 }
 
 .terminal-key {
   flex: 0 0 auto;
-  min-width: 44px;
+  min-width: 48px;
+  min-height: 44px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+.terminal-workspace { display: flex; flex-direction: column; gap: 8px; }
+.terminal-tools { display: flex; gap: 6px; flex-shrink: 0; }
+.terminal-tools button { min-height: 44px; flex: 1; padding-inline: 8px; }
+.terminal-command { display: flex; gap: 8px; flex-shrink: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.terminal-command input { min-width: 0; flex: 1; font-size: 16px; }
+.terminal-command button { min-height: 44px; }

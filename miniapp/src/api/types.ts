@@ -76,8 +76,9 @@ export type ConnectFailure =
   | "not_paired"
   | "quota_exceeded";
 
-/** A project the computer allows this phone to use. Never carries a filesystem path. */
+/** A project the computer allows this phone to use. Path is display-only. */
 export interface Project {
+  readonly path?: string;
   /** Opaque id resolved on the computer against its local catalogue. */
   readonly id: string;
   readonly name: string;

@@ -93,10 +93,12 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
         setState({ kind: "error", message: sentence(projects.error.message) });
         return;
       }
-      const home: Project = { id: "", name: "Home", activeTasks: 0 };
+      const homeFolder = await api.browse(preferred.id);
+      if (cancelled) return;
+      const home: Project = { id: "", name: "Home", activeTasks: 0, ...(homeFolder.ok ? {path: homeFolder.value.path} : {}) };
       const folders = [home, ...projects.value];
       const project = folders.find((p) => p.id === last?.projectId) ?? home;
-      setState({ kind: "ready", target: { computer: preferred, projects: folders, project } });
+      setState({ kind: "ready", target: { computer: { ...preferred, name: connection.phase === "ready" ? connection.computerName : preferred.name }, projects: folders, project } });
     })();
     return () => {
       cancelled = true;
@@ -153,6 +155,7 @@ export function StartChatScreen({ api, newRequestId, onStarted, onComputers, onB
       computerName={computer.name}
       projectId={project.id}
       projectName={project.name}
+      {...(project.path ? { projectPath: project.path } : {})}
       projects={projects}
       onProject={(id) => setChosen(id)}
       onFolderSelected={selected => {

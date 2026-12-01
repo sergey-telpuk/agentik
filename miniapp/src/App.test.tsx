@@ -318,8 +318,8 @@ describe("App", () => {
     expect(container.textContent).toContain("Codex 0.160.0");
 
     await click("agentik");
-    await settle(() => has("No tasks started from this phone yet"));
-    expect(container.textContent).toContain("cannot list earlier conversations yet");
+    await settle(() => has("Update Agentik on the computer"));
+    expect(container.textContent).toContain("Update Agentik on the computer");
     await click("New chat");
     await settle(() => has("Version 0.160.0"));
     await type("Fix bug");

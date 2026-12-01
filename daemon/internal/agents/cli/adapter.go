@@ -90,7 +90,7 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 		args = append(args, "--model="+req.Model)
 	}
 	if a.ID != "claude" {
-		args = append(args, "--", req.Prompt)
+		args = append(args, "--trust", "--", req.Prompt)
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	cmd := exec.CommandContext(runCtx, a.binary(), args...)
@@ -115,14 +115,40 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 	cmd.Stderr = &diagnostics
 	// CLI diagnostics can contain local paths or account information. Errors sent
 	// to the phone come from the structured result, not raw stderr.
-	if err = cmd.Start(); err != nil {
-		cancel()
-		return nil, fmt.Errorf("start %s: %w", a.ID, err)
-	}
 	t := &turn{cancel: cancel, done: make(chan struct{})}
 	go func() {
 		defer close(t.done)
 		defer cancel()
+		if a.ID != "claude" {
+			allowed := false
+			if cb.OnApproval != nil {
+				allowed, err = cb.OnApproval(runCtx, codex.ApprovalRequest{RequestID: fmt.Sprintf("workspace_%d", time.Now().UnixNano()), Kind: codex.ApprovalCommand, Summary: "Allow Cursor to use this folder?", Detail: req.ProjectRoot + "\nCursor can read this folder and use its configured tool permissions. This does not enable unrestricted commands."})
+			}
+			if !allowed || err != nil {
+				t.result = codex.TurnResult{Status: codex.OutcomeFailed, ThreadID: req.ThreadID, Error: "Cursor workspace access was not approved."}
+				if runCtx.Err() != nil {
+					t.result.Status = codex.OutcomeCancelled
+					t.result.Error = ""
+				}
+				_ = stdout.Close()
+				if writer, ok := cmd.Stdout.(io.Closer); ok {
+					_ = writer.Close()
+				}
+				return
+			}
+		}
+		if err := cmd.Start(); err != nil {
+			_ = stdout.Close()
+			if stdin != nil {
+				_ = stdin.Close()
+			}
+			t.result = codex.TurnResult{Status: codex.OutcomeFailed, ThreadID: req.ThreadID, Error: fmt.Sprintf("start %s: %v", a.ID, err)}
+			if runCtx.Err() != nil {
+				t.result.Status = codex.OutcomeCancelled
+				t.result.Error = ""
+			}
+			return
+		}
 		result := codex.TurnResult{Status: codex.OutcomeTransportLost, ThreadID: req.ThreadID, Error: "Agent exited without a final result."}
 		scanner := bufio.NewScanner(stdout)
 		scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)

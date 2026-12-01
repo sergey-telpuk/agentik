@@ -30,18 +30,31 @@ func (s *Service) ClearHistory(ctx context.Context) error {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return s.compactHistory(ctx)
 }
 
 // RebuildHistory rebuilds SQLite's file in place after clearing transcripts.
 // VACUUM preserves the schema and remaining metadata; the daemon and trusted
 // connections keep using the same database, without a destructive file swap.
 func (s *Service) RebuildHistory(ctx context.Context) error {
-	if err := s.ClearHistory(ctx); err != nil {
-		return err
-	}
+	return s.ClearHistory(ctx)
+}
+
+// DELETE does not shrink SQLite files. VACUUM rebuilds the remaining pages;
+// truncating the WAL then releases disk space while the connection stays open.
+func (s *Service) compactHistory(ctx context.Context) error {
 	if _, err := s.db.SQL().ExecContext(ctx, `VACUUM`); err != nil {
-		return fmt.Errorf("history was cleared, but database rebuild failed: %w", err)
+		return fmt.Errorf("history was cleared, but database compaction failed: %w", err)
+	}
+	var busy, logFrames, checkpointed int
+	if err := s.db.SQL().QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &checkpointed); err != nil {
+		return fmt.Errorf("history was cleared, but journal cleanup failed: %w", err)
+	}
+	if busy != 0 {
+		return errors.New("history was cleared, but the database journal is still in use; retry to release disk space")
 	}
 	return nil
 }

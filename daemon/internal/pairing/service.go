@@ -688,3 +688,30 @@ func randomHexID(nBytes int) (string, error) {
 	}
 	return hex.EncodeToString(b), nil
 }
+
+// ResetAccess retires current trust bindings and outstanding invitations.
+// Historical client IDs remain for task foreign keys, but their public-key
+// bindings are replaced with revoked random tombstones. The same phone key is
+// then unknown and can only regain access via a new invitation + local approval.
+// Individually revoked clients remain revoked.
+func (s *Service) ResetAccess(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.SQL().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if _, err = tx.ExecContext(ctx, `UPDATE trusted_clients SET noise_public_key=randomblob(32), revoked_at=? WHERE revoked_at IS NULL`, s.now().Unix()); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE pairing_invitations SET state='expired' WHERE state='pending'`); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	clear(s.pending)
+	clear(s.byInvitationID)
+	return nil
+}

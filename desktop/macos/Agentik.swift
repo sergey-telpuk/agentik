@@ -8,6 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let qr = NSImageView()
     private let state = NSTextField(labelWithString: "Starting…")
     private let command = NSTextField()
+    private let computerName = NSTextField()
+    private let connections = NSStackView()
+    private var connectionsSnapshot = ""
     private let historySize = NSTextField(labelWithString: "")
     private var sizeTimer: Timer?
     private var toggle: NSButton!
@@ -32,9 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let editItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: ""); editItem.submenu = edit; menu.addItem(editItem)
         NSApp.mainMenu = menu
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "Agentik"
-        window.minSize = NSSize(width: 720, height: 680)
+        window.minSize = NSSize(width: 720, height: 820)
         window.delegate = self
         window.isReleasedWhenClosed = false
         let content = NSStackView(); content.orientation = .vertical; content.alignment = .leading; content.spacing = 14
@@ -43,6 +46,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let title = NSTextField(labelWithString: "Agentik"); title.font = .systemFont(ofSize: 28, weight: .bold)
         content.addArrangedSubview(title)
         content.addArrangedSubview(state)
+        let nameRow = NSStackView(); nameRow.orientation = .horizontal; nameRow.spacing = 10
+        nameRow.addArrangedSubview(NSTextField(labelWithString: "Computer name"))
+        computerName.placeholderString = "Leave blank to use Agentik + UUID"
+        nameRow.addArrangedSubview(computerName)
+        nameRow.addArrangedSubview(button("Save name", #selector(saveComputerName)))
+        content.addArrangedSubview(nameRow)
+        nameRow.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -48).isActive = true
         let top = NSStackView(); top.orientation = .horizontal; top.spacing = 24; top.alignment = .centerY
         qr.imageScaling = .scaleProportionallyUpOrDown
         qr.wantsLayer = true; qr.layer?.backgroundColor = NSColor.white.cgColor
@@ -60,6 +70,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         toggle = button("Stop Agentik", #selector(toggleRunning)); actions.addArrangedSubview(toggle)
         actions.addArrangedSubview(NSTextField(wrappingLabelWithString: "Closing this window stops Agentik and disconnects the phone."))
         top.addArrangedSubview(actions); content.addArrangedSubview(top)
+        let phoneHeader = NSStackView(); phoneHeader.orientation = .horizontal; phoneHeader.spacing = 12
+        let phoneTitle = NSTextField(labelWithString: "Connected phones"); phoneTitle.font = .systemFont(ofSize: 13, weight: .semibold)
+        phoneHeader.addArrangedSubview(phoneTitle)
+        phoneHeader.addArrangedSubview(button("Disconnect all", #selector(disconnectAll)))
+        phoneHeader.addArrangedSubview(button("Reset access & new QR", #selector(resetAccess)))
+        content.addArrangedSubview(phoneHeader)
+        connections.orientation = .vertical; connections.alignment = .leading; connections.spacing = 6
+        let phoneScroll = NSScrollView(); phoneScroll.hasVerticalScroller = true; phoneScroll.documentView = connections
+        connections.translatesAutoresizingMaskIntoConstraints = false
+        connections.widthAnchor.constraint(equalTo: phoneScroll.contentView.widthAnchor).isActive = true
+        content.addArrangedSubview(phoneScroll)
+        phoneScroll.heightAnchor.constraint(equalToConstant: 92).isActive = true
+        phoneScroll.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -48).isActive = true
+        showConnections("[]")
         output.isEditable = false; output.isSelectable = true; output.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         output.textContainerInset = NSSize(width: 10, height: 10)
         output.isVerticallyResizable = true; output.isHorizontallyResizable = false
@@ -82,7 +106,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         content.addArrangedSubview(historyPath)
         content.addArrangedSubview(historySize)
         updateHistorySize()
-        sizeTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.updateHistorySize() }
+        let refreshTimer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in self?.updateHistorySize(); self?.send("connections") }
+        RunLoop.main.add(refreshTimer, forMode: .common)
+        sizeTimer = refreshTimer
         historyPath.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
         let historyActions = NSStackView(); historyActions.orientation = .horizontal; historyActions.spacing = 12
         historyActions.addArrangedSubview(button("Delete history", #selector(clearHistory)))
@@ -96,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let b = NSButton(title: title, target: self, action: action); b.bezelStyle = .rounded; return b
     }
     private func append(_ text: String) {
+        if text.contains("History maintenance completed") || text.contains("History maintenance failed") || text.contains("Agentik stopped") { updateHistorySize() }
         output.textStorage?.append(NSAttributedString(string: text, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular), .foregroundColor: NSColor.textColor]))
         if output.string.utf16.count > 100_000 { output.textStorage?.deleteCharacters(in: NSRange(location: 0, length: 50_000)) }
         output.scrollToEndOfDocument(nil)
@@ -129,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 guard let self = self else { return }
                 self.pipes.forEach { $0.fileHandleForReading.readabilityHandler = nil }
                 self.pipes = []; self.input = nil; self.process = nil
-                self.qr.image = nil; self.invitation = ""
+                self.qr.image = nil; self.invitation = ""; self.showConnections("[]")
                 self.state.stringValue = child.terminationStatus == 0 ? "Stopped" : "Stopped — see the details below"
                 self.toggle.title = "Start Agentik"; self.toggle.isEnabled = true
                 self.append("\nAgentik stopped (exit \(child.terminationStatus)).\n")
@@ -137,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         do {
-            try child.run(); process = child
+            try child.run(); process = child; send("connections"); send("get-name")
             state.stringValue = "Running — keep this window open to connect"; toggle.title = "Stop Agentik"
         } catch {
             pipes.forEach { $0.fileHandleForReading.readabilityHandler = nil }; pipes = []; input = nil
@@ -150,7 +177,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         while let newline = stdoutBuffer.firstIndex(of: 10) {
             let line = String(decoding: stdoutBuffer[..<newline], as: UTF8.self)
             stdoutBuffer.removeSubrange(...newline)
-            if line.hasPrefix("AGENTIK1:") {
+            if line.hasPrefix("AGENTIK_NAME:") {
+                let json = String(line.dropFirst("AGENTIK_NAME:".count))
+                if let data = json.data(using: .utf8), let name = try? JSONDecoder().decode(String.self, from: data) { computerName.stringValue = name }
+            } else if line.hasPrefix("AGENTIK_CONNECTIONS:") {
+                showConnections(String(line.dropFirst("AGENTIK_CONNECTIONS:".count)))
+            } else if line.hasPrefix("AGENTIK1:") {
                 invitation = line.trimmingCharacters(in: .whitespacesAndNewlines)
                 let filter = CIFilter(name: "CIQRCodeGenerator")!
                 filter.setValue(Data(invitation.utf8), forKey: "inputMessage")
@@ -180,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 total += Int64(bytes)
             }
         }
-        historySize.stringValue = "Disk usage (database and supporting files): " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+        historySize.stringValue = "Disk usage: " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file) + " (database and journal; device settings are kept)"
     }
     private func confirmHistoryMaintenance(rebuild: Bool) {
         guard process?.isRunning == true else {
@@ -199,6 +231,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     @objc private func clearHistory() { confirmHistoryMaintenance(rebuild: false) }
     @objc private func rebuildHistory() { confirmHistoryMaintenance(rebuild: true) }
+    private struct PhoneConnection: Decodable { let id: String; let label: String; let status: String }
+    private func showConnections(_ json: String) {
+        guard json != connectionsSnapshot, let data = json.data(using: .utf8), let phones = try? JSONDecoder().decode([PhoneConnection].self, from: data) else { return }
+        connectionsSnapshot = json
+        for view in connections.arrangedSubviews { connections.removeArrangedSubview(view); view.removeFromSuperview() }
+        if phones.isEmpty { connections.addArrangedSubview(NSTextField(labelWithString: "No phones connected")) }
+        for phone in phones {
+            let row = NSStackView(); row.orientation = .horizontal; row.spacing = 12
+            let text = NSTextField(labelWithString: "\(phone.label) · \(phone.status)")
+            text.lineBreakMode = .byTruncatingTail
+            text.toolTip = "Connection " + phone.id
+            row.addArrangedSubview(text)
+            let disconnect = button("Disconnect", #selector(disconnectPhone(_:)))
+            disconnect.identifier = NSUserInterfaceItemIdentifier(phone.id)
+            row.addArrangedSubview(disconnect)
+            connections.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: connections.widthAnchor).isActive = true
+        }
+    }
+    @objc private func disconnectPhone(_ sender: NSButton) {
+        guard let id = sender.identifier?.rawValue else { return }
+        send("disconnect " + id); send("connections")
+    }
+    @objc private func disconnectAll() { send("disconnect-all"); send("connections") }
+    @objc private func resetAccess() {
+        guard process?.isRunning == true else { return }
+        let alert = NSAlert()
+        alert.messageText = "Reset access for every phone?"
+        alert.informativeText = "All phones will be disconnected and their old access will be removed. Old QR codes will stop working. Each phone must scan the new QR and be approved again. Chat history will be kept."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Cancel"); alert.addButton(withTitle: "Reset access")
+        if alert.runModal() == .alertSecondButtonReturn { send("reset-access"); send("connections") }
+    }
+    @objc private func saveComputerName() {
+        guard let data = try? JSONEncoder().encode(computerName.stringValue), let json = String(data: data, encoding: .utf8) else { return }
+        send("set-name " + json)
+    }
     @objc private func newQR() { send("pair") }
     @objc private func status() { send("status") }
     @objc private func copyInvitation() {

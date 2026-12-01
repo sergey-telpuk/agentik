@@ -535,3 +535,61 @@ func TestTelegramInitDataVerification(t *testing.T) {
 		t.Fatalf("mismatched telegram user: got %v", err)
 	}
 }
+
+func TestResetAccessRequiresFreshInvitationAndApproval(t *testing.T) {
+	svc, id, db, now := newTestEnv(t)
+	ctx := context.Background()
+	key := newPhoneKey(t)
+	issue := func() *ParsedInvitation {
+		t.Helper()
+		invitation, err := svc.CreateInvitation(ctx, "wss://relay.example.com", 5*time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed, err := ParseInvitation(invitation.InvitationText, *now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parsed
+	}
+	submit := func(inv *ParsedInvitation) (*PendingConfirmation, error) {
+		return svc.SubmitPairing(ctx, SubmitRequest{ClientNoisePublicKey: key, PinnedDeviceNoiseKey: id.NoisePublicKey(), InvitationSecret: inv.InvitationSecret, Label: "phone"})
+	}
+	first := issue()
+	pending, err := submit(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := svc.ConfirmPairing(ctx, pending.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldUnused := issue()
+	if err := svc.ResetAccess(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.VerifyTrustedClient(ctx, key); !errors.Is(err, ErrUnknownClient) {
+		t.Fatalf("old key still authorized: %v", err)
+	}
+	if _, err := submit(oldUnused); err == nil {
+		t.Fatal("old QR accepted after reset")
+	}
+	var retained int
+	if err := db.SQL().QueryRowContext(ctx, `SELECT COUNT(*) FROM trusted_clients WHERE id=? AND revoked_at IS NOT NULL`, client.ID).Scan(&retained); err != nil || retained != 1 {
+		t.Fatalf("lost historical client: %d %v", retained, err)
+	}
+	fresh := issue()
+	pending, err = submit(fresh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.VerifyTrustedClient(ctx, key); !errors.Is(err, ErrUnknownClient) {
+		t.Fatalf("new QR granted access without approval: %v", err)
+	}
+	if _, err := svc.ConfirmPairing(ctx, pending.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.VerifyTrustedClient(ctx, key); err != nil {
+		t.Fatal(err)
+	}
+}

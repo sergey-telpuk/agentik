@@ -1617,3 +1617,5 @@ select.model-chip {
 
 .app-toolbar { padding-top: calc(6px + max(env(safe-area-inset-top), var(--tg-safe-top, 0px)) + var(--tg-content-top, 0px)); }
 .page-footer { padding-bottom: calc(16px + max(env(safe-area-inset-bottom), var(--tg-safe-bottom, 0px)) + var(--tg-content-bottom, 0px)); }
+
+.folder-full-path { display: block; overflow-wrap: anywhere; font-family: var(--font-mono, monospace); font-size: 0.8rem; color: var(--muted, #667085); user-select: text; }
