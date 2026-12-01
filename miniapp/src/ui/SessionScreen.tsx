@@ -259,7 +259,7 @@ export function SessionScreen({
               models={models}
               value={chosenModel}
               onChange={setPicked}
-              disabled={active !== null || sending}
+              disabled={sending}
               ariaLabel="Model for the next message"
             />
           )}
@@ -270,7 +270,7 @@ export function SessionScreen({
       </form>
       <p id={counterId} className={tooLong ? "hint hint-bad" : "hint"}>
         {active !== null
-          ? "The agent is replying. You can send another message when it finishes."
+          ? "The agent is replying. You can choose a model now for your next message."
           : `${trimmed.length} / ${MAX_PROMPT_LENGTH} characters`}
       </p>
     </div>

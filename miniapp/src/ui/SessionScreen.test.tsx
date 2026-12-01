@@ -372,11 +372,14 @@ describe("SessionScreen", () => {
       expect(h.started[0]).not.toHaveProperty("model");
     });
 
-    it("is disabled together with Send while a turn is running", async () => {
+    it("lets you select the next model while the current response continues", async () => {
       const h = harness([{ ...turn("t1", "long job", "running", 0), model: "small" }], {}, bothModels);
       await render(h);
-      expect(chip()?.disabled).toBe(true);
+      expect(chip()?.disabled).toBe(false);
       expect(chipLabel()).toBe("Small");
+      await pick("big");
+      expect(chipLabel()).toBe("Big");
+      expect(h.started).toHaveLength(0);
       await typeMessage("next");
       expect(sendButton().disabled).toBe(true);
 
@@ -390,6 +393,8 @@ describe("SessionScreen", () => {
       await flush();
       expect(chip()?.disabled).toBe(false);
       expect(sendButton().disabled).toBe(false);
+      await send();
+      expect(h.started[0]).toMatchObject({ model: "big", sessionId: "ses-1" });
     });
   });
 });
