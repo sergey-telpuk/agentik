@@ -425,3 +425,17 @@ func TestTransportHasNoApplicationDataPath(t *testing.T) {
 	}
 	_ = pion.SDPTypeOffer
 }
+
+// A phone can leave signaling as soon as its own channel opens, before the
+// daemon's callback. Departure must neither cancel nor extend negotiation.
+func TestPendingChannelSurvivesRelayDepartureUntilOriginalDeadline(t *testing.T) {
+	relay := newTestRelay(t)
+	d := newDaemonSide(t, relay, ICEConfig{}, 200*time.Millisecond)
+	d.wirePeer()
+	d.acc.HandlePeerState(d.ctx, testConnID, false)
+	d.acc.HandleRegistered(d.ctx, nil)
+	if len(d.acc.Peers()) != 1 {
+		t.Fatal("signaling departure cancelled a pending DataChannel")
+	}
+	waitFor(t, "abandoned negotiation deadline", time.Second, func() bool { return len(d.acc.Peers()) == 0 })
+}

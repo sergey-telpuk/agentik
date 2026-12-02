@@ -195,26 +195,11 @@ func (a *Acceptor) event(connID, format string, args ...any) {
 	}
 }
 
-// HandleRegistered reconciles with the clients the relay lists after the
-// daemon (re)registers. Peers whose DataChannel is already open are left
-// alone: they no longer depend on the relay. Peers still signaling that the
-// relay no longer lists are dropped, and listed clients get a peer.
+// HandleRegistered admits newly listed clients. Missing clients may already
+// have opened their end of the DataChannel while our OnOpen callback is still
+// pending. Signaling departure is therefore not a transport failure: pending
+// peers retain their original connect deadline, and open peers use RTC events.
 func (a *Acceptor) HandleRegistered(ctx context.Context, connections []string) {
-	listed := make(map[string]bool, len(connections))
-	for _, id := range connections {
-		listed[id] = true
-	}
-	a.mu.Lock()
-	var stale []*peer
-	for id, p := range a.peers {
-		if !listed[id] && !p.isOpen() {
-			stale = append(stale, p)
-		}
-	}
-	a.mu.Unlock()
-	for _, p := range stale {
-		a.closePeer(p, "relay no longer lists this client")
-	}
 	for _, id := range connections {
 		a.HandlePeerState(ctx, id, true)
 	}
@@ -223,20 +208,14 @@ func (a *Acceptor) HandleRegistered(ctx context.Context, connections []string) {
 // HandlePeerState reacts to a client arriving at, or leaving, the relay.
 //
 // An arrival starts the connect timer and sends the ICE server list, so the
-// phone can build its RTCPeerConnection. A departure drops a peer that has
-// not opened its DataChannel yet; one that has is kept, since the relay is
-// not on its data path.
+// phone can build its RTCPeerConnection. A departure does not cancel the
+// transport: the remote OnOpen callback can precede ours. The original connect
+// timer still removes abandoned negotiations without extending their lifetime.
 func (a *Acceptor) HandlePeerState(ctx context.Context, connectionID string, present bool) {
 	if !transport.ValidConnectionID(connectionID) {
 		return
 	}
 	if !present {
-		a.mu.Lock()
-		p := a.peers[connectionID]
-		a.mu.Unlock()
-		if p != nil && !p.isOpen() {
-			a.closePeer(p, "client left the relay before the data channel opened")
-		}
 		return
 	}
 
