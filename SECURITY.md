@@ -1,8 +1,21 @@
 # Security boundaries and verification
 
-Agentik stores chat history and agent output on the computer. The Mini App keeps
-its device pairing; it does not persist chat history. Pairing grants access to
-local agents, files, and a terminal running as the desktop user.
+Agentik stores chat history and agent output on the computer, in a SQLite database
+that Agentik does not encrypt (see the README). The Mini App keeps its device
+pairing; it does not persist chat history. Pairing grants access to local agents,
+files, and a terminal running as the desktop user.
+
+## Supported versions
+
+Security fixes are made on `main`. Only the most recent published download is
+supported; replace older desktop applications as described in the README.
+
+## Reporting a vulnerability
+
+Report suspected vulnerabilities privately through GitHub's private vulnerability
+reporting: open the repository's **Security** tab and choose **Report a
+vulnerability**. Do not open a public issue or pull request for it. Include the
+affected component, steps to reproduce, and the version or commit you tested.
 
 ## Transport and identity
 
@@ -72,8 +85,10 @@ Agent subprocesses and the terminal do not inherit `AGENTIK_*` secrets.
 
 ## Download verification
 
-CI builds and tests the downloads before publication. Build jobs have read-only
-repository permissions and checkout credentials are not persisted. A separate
+CI builds and tests the downloads before publication. The GitHub Pages build jobs
+have read-only repository permissions and do not persist checkout credentials.
+The CI and relay deployment workflows use the default checkout behaviour, which
+keeps the repository token in the local Git configuration for the job. A separate
 job with OIDC and attestation permissions signs the download artifacts and
 `SHA256SUMS`; only the deploy job has Pages write permissions. Actions are pinned
 to commit SHAs.
