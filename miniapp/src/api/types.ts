@@ -100,6 +100,7 @@ export interface AgentModel {
 }
 
 export interface Agent {
+  readonly supportsSteer?: boolean;
   readonly id: AgentId;
   readonly name: string;
   /**
@@ -164,11 +165,15 @@ interface EventBase {
 }
 
 export type TaskEvent =
+  | (EventBase & { readonly kind: "steer"; readonly text: string })
+  | (EventBase & { readonly kind: "activity"; readonly label: string; readonly itemId?: string })
   | (EventBase & { readonly kind: "state"; readonly state: TaskState; readonly note: string | null })
-  | (EventBase & { readonly kind: "message"; readonly role: "user" | "agent"; readonly text: string })
+  | (EventBase & { readonly kind: "message"; readonly role: "user" | "agent"; readonly text: string; readonly delta?: boolean; readonly itemId?: string })
   | (EventBase & {
       readonly kind: "command";
       readonly command: string;
+      readonly itemId?: string;
+      readonly status?: string;
       readonly exitCode: number | null;
       readonly output: string;
     })
@@ -428,6 +433,7 @@ export interface AgentikApi {
     onUpdate: (update: TaskUpdate) => void,
   ): Unsubscribe;
   /** Requests a stop. The task moves to `cancel_requested`; `cancelled` comes later. */
+  steerTask?(computerId: string, taskId: string, prompt: string, requestId: string): Promise<ApiResult<{ accepted: boolean }>>;
   cancelTask(computerId: string, taskId: string): Promise<ApiResult<TaskSummary>>;
   /** Decides one specific pending approval. Never applies to another request. */
   respondApproval(computerId: string, input: RespondApprovalInput): Promise<ApiResult<ApprovalOutcome>>;

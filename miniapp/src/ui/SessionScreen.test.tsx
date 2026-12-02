@@ -255,14 +255,58 @@ describe("SessionScreen", () => {
     expect((window as { pwned?: number }).pwned).toBeUndefined();
   });
 
-  it("allows queuing while a turn runs and notifies when it finishes", async () => {
+  it("steers the active response separately from the queue and retains rejected input", async () => {
+    const h = harness([turn("t1", "work", "running", 0)], {}, [{ ...CODEX, supportsSteer: true }]);
+    const steer = vi.fn().mockResolvedValueOnce({ ok: false, error: { code: "not_running", message: "Turn ended" } }).mockResolvedValue({ ok: true, value: { accepted: true } });
+    h.api.steerTask = steer;
+    await render(h);
+    await typeMessage("Focus on tests");
+    const button = () => [...document.body.querySelectorAll("button")].find(b => b.textContent === "Steer")!;
+    await act(async () => button().click()); await flush();
+    expect(composer().value).toBe("Focus on tests");
+    expect(document.body.textContent).toContain("Turn ended");
+    await act(async () => button().click()); await flush();
+    expect(steer.mock.calls[0]?.[1]).toBe("t1");
+    expect(steer.mock.calls[0]?.[2]).toBe("Focus on tests");
+    expect(steer.mock.calls[0]?.[3]).toBe(steer.mock.calls[1]?.[3]);
+    expect(h.started).toHaveLength(0);
+    expect(composer().value).toBe("");
+  });
+
+  it("streams text, ignores replay and replaces fragments with the final answer", async () => {
+    const running = turn("t1", "hello", "running", 0);
+    const results: Record<string, TaskResult> = {};
+    const h = harness([running], results);
+    await render(h);
+    const push = h.streams.get("t1")!;
+    const first = { seq: 2, at: T0, kind: "message" as const, role: "agent" as const, itemId: "m1", delta: true, text: "Hello " };
+    await act(async () => push({ task: { ...running, lastSeq: 1 }, events: [{ seq: 1, at: T0, kind: "activity", label: "Thinking…" }] }));
+    expect(document.body.querySelector(".turn-activity")?.textContent).toContain("Thinking…");
+    await act(async () => push({ task: { ...running, lastSeq: 2 }, events: [first] }));
+    expect(document.body.querySelector(".bubble-reply")?.textContent).toBe("Hello ");
+    expect(document.body.querySelector(".turn-activity")?.textContent).toContain("Responding…");
+    await act(async () => push({ task: { ...running, lastSeq: 3 }, events: [first, { ...first, seq: 3, text: "world" }] }));
+    expect(document.body.querySelector(".bubble-reply")?.textContent).toBe("Hello world");
+    await act(async () => push({ task: { ...running, lastSeq: 4 }, events: [{ ...first, seq: 4, delta: false, text: "Hello world!" }] }));
+    expect(document.body.querySelectorAll(".bubble-reply")).toHaveLength(1);
+    expect(document.body.querySelector(".bubble-reply")?.textContent).toBe("Hello world!");
+    results.t1 = result("t1", "succeeded", "Hello world!");
+    await act(async () => push({ task: { ...running, state: "succeeded", lastSeq: 5 }, events: [] }));
+    await flush();
+    expect(document.body.querySelectorAll(".bubble-reply")).toHaveLength(1);
+    expect(document.body.querySelector(".turn-activity")).toBeNull();
+    expect(document.body.querySelector(".chat-completion")).toBeNull();
+    expect(document.body.querySelector(".bubble-steps")?.hasAttribute("open")).toBe(false);
+  });
+
+  it("allows queuing and finishes without a completion notification", async () => {
     const h = harness([turn("t1", "long job", "running", 0)], {});
     await render(h);
 
     await typeMessage("next message");
     expect(queueButton().disabled).toBe(false);
     expect(document.body.textContent).toContain("Next messages are queued");
-    expect(document.body.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Thinking…");
+    expect(document.body.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Working…");
     expect(document.body.querySelector(".broccoli-spinner")).not.toBeNull();
     expect(document.body.querySelector("details[open]")).toBeNull();
     // Stopping stays available inside the conversation.
@@ -281,7 +325,7 @@ describe("SessionScreen", () => {
     await flush();
     await flush();
 
-    expect(document.body.querySelector(".page-footer .chat-completion")?.textContent).toContain("Response finished");
+    expect(document.body.querySelector(".chat-completion")).toBeNull();
     expect(document.body.querySelector(".page-footer [role=tablist]")).not.toBeNull();
     await act(async () => { (document.body.querySelectorAll('[role="tab"]')[0] as HTMLButtonElement).click(); });
     expect(sendButton().disabled).toBe(false);

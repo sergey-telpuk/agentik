@@ -31,6 +31,10 @@ CI tests the GTK window under Xvfb with a disposable daemon, including pairing d
 
 The main navigation is organized around chats, not projects. A chat belongs to one computer, agent, and working folder. Models offered by that agent can be changed for the next message, including while a reply is running. Changing the picker does not change an already running reply. To use another agent, create another chat.
 
+Replies stream into the conversation as the agent produces public text. A single activity row shows the reported thinking or tool work; it does not invent private reasoning. Tool details are expandable, and completed activity collapses beside the final answer. There is no completion notification banner.
+
+While a response runs, the send arrow queues the next message. With Codex, **Steer** sends the current draft into the active response immediately, without starting another turn or changing its model. The button appears only when the computer advertises this capability. Claude Code and Cursor currently support queued follow-ups and stopping, but not live steering through their Agentik adapters. An unconfirmed steer is never retried automatically: check the conversation before submitting it as a new instruction.
+
 Use the pencil button in the chat list or chat header to rename a conversation. Names are saved on the computer, separately from messages, and survive reconnects.
 
 Open terminal from a chat to start a shell in its working folder. The terminal includes special keys, clipboard controls, font sizing, and a command input. Tap the full-screen button beside the title to expand it without restarting the shell. Compatible Telegram clients also hide their surrounding chrome; other clients use the available window area.

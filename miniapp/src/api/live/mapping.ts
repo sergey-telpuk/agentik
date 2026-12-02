@@ -137,6 +137,7 @@ export function agentsFromInfo(list: readonly AgentInfo[]): Agent[] {
       const note = status === "available" && a.models_source === "static" ? (text(a.models_detail) ?? undefined) : undefined;
       return {
         id,
+        supportsSteer: a.capabilities?.supports_steer === true,
         name: clip(text(a.display_name) ?? id, MAX_NAME_CHARS),
         status,
         version: a.version ?? null,
@@ -159,9 +160,8 @@ export function wireDecision(decision: ApprovalDecision): WireDecision {
 /**
  * Maps one session event to at most one timeline event, keeping its `seq`.
  *
- * Streaming `delta` fragments and cumulative `diff` snapshots are not shown
- * as timeline entries: the complete agent message arrives as an `item`, and
- * the final changes are part of the result.
+ * Text deltas retain their message identity so the chat can merge streamed
+ * fragments with the final snapshot. Diff snapshots stay in the result.
  */
 export function timelineEventFromSession(ev: SessionEventView, projectId: string): TaskEvent | null {
   const p = ev.payload;
@@ -169,6 +169,12 @@ export function timelineEventFromSession(ev: SessionEventView, projectId: string
   switch (ev.kind) {
     case "status":
       return isTaskState(p["state"]) ? { ...base, kind: "state", state: p["state"], note: text(p["message"]) } : null;
+    case "delta": {
+      const body = text(p["text"]);
+      if (body === null) return null;
+      const itemId = text(p["item_id"]);
+      return { ...base, kind: "message", role: "agent", text: body, delta: true, ...(itemId ? { itemId } : {}) };
+    }
     case "item": {
       const itemType = p["item_type"];
       const body = text(p["text"]);
@@ -176,10 +182,15 @@ export function timelineEventFromSession(ev: SessionEventView, projectId: string
         const command = text(p["command"]);
         if (command === null) return null;
         const exitCode = typeof p["exit_code"] === "number" ? p["exit_code"] : null;
-        return { ...base, kind: "command", command, exitCode, output: body ?? "" };
+        return { ...base, kind: "command", command, exitCode, output: body ?? "", ...(text(p["item_id"]) ? { itemId: String(p["item_id"]) } : {}), ...(text(p["status"]) ? { status: String(p["status"]) } : {}) };
       }
+      if (itemType === "reasoning" || itemType === "activity") return {
+        ...base, kind: "activity", label: itemType === "reasoning" ? (p["status"] === "completed" ? "Working…" : "Thinking…") : (text(p["label"]) ?? "Working…"),
+        ...(text(p["item_id"]) ? { itemId: String(p["item_id"]) } : {}),
+      };
       if (body === null) return null;
-      if (itemType === "agentMessage") return { ...base, kind: "message", role: "agent", text: body };
+      if (itemType === "steerMessage") return { ...base, kind: "steer", text: body };
+      if (itemType === "agentMessage") return { ...base, kind: "message", role: "agent", text: body, ...(text(p["item_id"]) ? { itemId: String(p["item_id"]) } : {}) };
       if (itemType === "userMessage") return { ...base, kind: "message", role: "user", text: body };
       return null;
     }
@@ -221,7 +232,6 @@ export function timelineEventFromSession(ev: SessionEventView, projectId: string
       return isTaskState(p["state"]) ? { ...base, kind: "state", state: p["state"], note: text(p["error"]) } : null;
     case "error":
       return { ...base, kind: "error", text: text(p["error"]) ?? text(p["message"]) ?? "The task failed." };
-    case "delta":
     case "diff":
       return null;
     default:

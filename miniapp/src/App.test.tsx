@@ -324,7 +324,7 @@ describe("App", () => {
     await click("Send");
     await settle(() => has("Closing the app does not cancel the task"));
     await settle(() => document.body.querySelector(".chip-label")?.textContent === "Thinking…");
-    expect(document.body.querySelector(".chip-label")?.textContent).toBe("Thinking…");
+    expect(document.body.querySelector(".chip-label")?.textContent).toBe("Working…");
 
     daemon.push(
       sessionEvent({

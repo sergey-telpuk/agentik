@@ -222,6 +222,10 @@ export class AgentikRpcClient {
     return this.request("task.get", { task_id: taskId });
   }
 
+  steerTask(taskId: string, prompt: string, requestId: string): Promise<{ accepted: boolean }> {
+    return this.request("task.steer", { task_id: taskId, prompt }, { requestId });
+  }
+
   cancelTask(taskId: string): Promise<TaskResult> {
     return this.request("task.cancel", { task_id: taskId });
   }

@@ -418,11 +418,12 @@ describe("live AgentikApi: tasks over the inner protocol", () => {
 
     const events: TaskEvent[] = updates.flatMap((u) => u.events);
     expect(events.map((e) => [e.seq, e.kind])).toEqual([
+      [2, "message"],
       [3, "message"],
       [4, "approval_requested"],
     ]);
     // Agent text is passed through verbatim for plain-text rendering.
-    expect(events[0]?.kind === "message" && events[0].text).toBe("<img src=x onerror=alert(1)> running");
+    expect(events[1]?.kind === "message" && events[1].text).toBe("<img src=x onerror=alert(1)> running");
     const approval = updates.at(-1)?.task.pendingApproval;
     expect(approval?.operation).toBe("Run npm test");
     expect(approval?.expiresAt).toBe(2_000_000);

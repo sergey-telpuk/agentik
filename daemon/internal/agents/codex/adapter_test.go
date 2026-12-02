@@ -218,6 +218,20 @@ func TestHelperProcess(t *testing.T) {
 					},
 				})
 			}
+		case "turn/steer":
+			var p struct {
+				ThreadID string `json:"threadId"`
+				Expected string `json:"expectedTurnId"`
+				Input    []struct {
+					Text string `json:"text"`
+				} `json:"input"`
+			}
+			_ = json.Unmarshal(req.Params, &p)
+			if p.ThreadID != threadID || p.Expected != turnID || len(p.Input) != 1 || p.Input[0].Text != "Focus on tests" {
+				writeMsg(map[string]any{"id": req.ID, "error": map[string]any{"code": -1, "message": "wrong steer parameters"}})
+			} else {
+				writeMsg(map[string]any{"id": req.ID, "result": map[string]any{"turnId": turnID}})
+			}
 		case "turn/interrupt":
 			writeMsg(map[string]any{
 				"id":     req.ID,
@@ -496,5 +510,25 @@ func TestRealCodexAppServerContinuation(t *testing.T) {
 	}
 	if !strings.Contains(strings.ToUpper(second.ResultText), "PINEAPPLE-42") {
 		t.Fatalf("agent did not remember the first turn: %q", second.ResultText)
+	}
+}
+
+func TestSteerUsesActiveTurnPrecondition(t *testing.T) {
+	ctx := context.Background()
+	turn, err := fakeAdapter("wait_interrupt").StartTurn(ctx, StartTurnRequest{ProjectRoot: t.TempDir(), Prompt: "start"}, TurnCallbacks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	steerable, ok := turn.(SteerableTurn)
+	if !ok {
+		t.Fatal("missing steer")
+	}
+	if err := steerable.Steer(ctx, "Focus on tests"); err != nil {
+		t.Fatal(err)
+	}
+	_ = turn.Interrupt(ctx)
+	_ = turn.Wait()
+	if err := steerable.Steer(ctx, "too late"); err == nil {
+		t.Fatal("steered completed turn")
 	}
 }

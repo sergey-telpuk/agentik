@@ -420,6 +420,8 @@ func (s *Service) HandleMessage(ctx context.Context, sess *secure.ManagedSession
 		s.handleTaskStart(ctx, sess, client, req)
 	case "task.get":
 		s.handleTaskGet(ctx, sess, req)
+	case "task.steer":
+		s.handleTaskSteer(ctx, sess, client, req)
 	case "task.cancel":
 		s.handleTaskCancel(ctx, sess, req)
 	case "approval.resolve":

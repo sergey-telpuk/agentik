@@ -562,6 +562,9 @@ export function createLiveApi(options: LiveApiOptions): AgentikApi {
       };
     },
 
+    async steerTask(computerId, taskId, prompt, requestId) {
+      return call(computerId, rpc => rpc.steerTask(taskId, prompt, requestId));
+    },
     async cancelTask(computerId, taskId) {
       return call(computerId, async (rpc) => remember(computerId, (await rpc.cancelTask(taskId)).task));
     },

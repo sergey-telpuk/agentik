@@ -7,6 +7,7 @@ import "context"
 // Capabilities declares what an agent adapter supports.
 type Capabilities struct {
 	SupportsResume bool `json:"supports_resume"`
+	SupportsSteer  bool `json:"supports_steer"`
 	SupportsCancel bool `json:"supports_cancel"`
 }
 
@@ -140,4 +141,9 @@ type Adapter interface {
 	Capabilities() Capabilities
 	Diagnose(ctx context.Context) AgentStatus
 	StartTurn(ctx context.Context, req StartTurnRequest, cb TurnCallbacks) (ActiveTurn, error)
+}
+
+// SteerableTurn accepts additional input without starting another turn.
+type SteerableTurn interface {
+	Steer(context.Context, string) error
 }

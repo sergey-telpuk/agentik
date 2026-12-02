@@ -94,6 +94,7 @@ export function SessionScreen({
   // so the computer returns the same turn instead of starting a second one.
   const [request, setRequest] = useState<{ id: string; content: string } | null>(null);
   // The agent's models, for the chip in the composer. Empty hides the chip.
+  const [supportsSteer, setSupportsSteer] = useState(false);
   const [models, setModels] = useState<readonly AgentModel[]>([]);
   // The model picked in the chip; null follows the model of the last turn.
   const [picked, setPicked] = useState<string | null>(null);
@@ -119,7 +120,6 @@ export function SessionScreen({
     void api.getSession(computerId, projectId, sessionId).then((result) => {
       if (cancelled) return;
       if (result.ok) {
-        for (const task of result.value.turns) { if (!observedStates.current.has(task.id)) observedStates.current.set(task.id, task.state); }
         setTurns((previous) => mergeTurns(result.value.turns, previous ?? []));
         setWorkingDirectory(result.value.workingDirectory ?? "");
         setChatTitle(result.value.title || result.value.turns[0]?.prompt || "Chat");
@@ -140,6 +140,7 @@ export function SessionScreen({
     void api.listAgents(computerId).then((result) => {
       if (cancelled || !result.ok) return;
       const selected = result.value.find((a) => a.id === sessionAgent);
+      setSupportsSteer(selected?.supportsSteer === true);
       setModels(selected?.status === "available" ? (selected.models ?? []) : []);
     });
     return () => {
@@ -147,19 +148,7 @@ export function SessionScreen({
     };
   }, [api, computerId, sessionAgent]);
 
-  const observedStates = useRef(new Map<string, TaskSummary["state"]>(initialTurn ? [[initialTurn.id, initialTurn.state]] : []));
-  const [completion, setCompletion] = useState<string | null>(null);
-  useEffect(() => {
-    if (completion === null) return;
-    const timer = setTimeout(() => setCompletion(null), 6000);
-    return () => clearTimeout(timer);
-  }, [completion]);
   const onTask = useCallback((task: TaskSummary) => {
-    const previousState = observedStates.current.get(task.id);
-    observedStates.current.set(task.id, task.state);
-    if (previousState !== undefined && !isFinalState(previousState) && isFinalState(task.state)) {
-      setCompletion(task.state === "succeeded" ? "Response finished" : task.state === "cancelled" ? "Response stopped" : "Response needs attention");
-    }
     setLatest((previous) => (previous[task.id] === task ? previous : { ...previous, [task.id]: task }));
   }, []);
 
@@ -176,7 +165,7 @@ export function SessionScreen({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const signature = tasks.map((t) => `${t.id}:${t.state}`).join("|");
+  const signature = tasks.map((t) => `${t.id}:${t.state}:${t.lastSeq}`).join("|");
   useLayoutEffect(() => {
     if (tab !== "chat") return;
     const el = scroller();
@@ -222,6 +211,17 @@ export function SessionScreen({
     } else {
       setSendError(sentence(result.error.message));
     }
+  }
+
+  async function steer(): Promise<void> {
+    if (!active || !api.steerTask) return;
+    const content = JSON.stringify(["steer", active.id, trimmed]);
+    const id = request?.content === content ? request.id : newRequestId();
+    setRequest({ id, content });
+    const result = await api.steerTask(computerId, active.id, trimmed, id);
+    if (result.ok && result.value.accepted) {
+      setDraft(""); setSendError(null); setRequest(null); stick.current = true;
+    } else setSendError(result.ok ? "The agent did not accept the instruction." : sentence(result.error.message));
   }
 
   async function stopTurn(): Promise<void> {
@@ -291,6 +291,7 @@ export function SessionScreen({
           disabled={sending}
         />
         <div className="composer-actions">
+          {supportsSteer && api.steerTask && active?.state === "running" && <button type="button" className="button button-secondary button-small" disabled={!canSend} onClick={() => void runSend(steer)} title="Guide the current response now">Steer</button>}
           {models.length > 0 && (
             <ModelSelect
               className="model-chip"
@@ -318,7 +319,6 @@ export function SessionScreen({
 
   const bottomBar = (
     <div className="chat-bottom-bar">
-      {completion && <div className="chat-completion" role="status"><span>{completion}</span><button type="button" className="icon-button" aria-label="Dismiss notification" onClick={() => setCompletion(null)}>×</button></div>}
       <div className="chat-tabs" role="tablist" aria-label="Chat views">
         {(["chat", "changes", "terminal"] as const).map(item => <button type="button" role="tab" key={item} aria-selected={tab === item}
           onClick={() => item === "terminal" ? openTerminal() : setTab(item)}>{item === "chat" ? "Chat" : item === "changes" ? "Changes" : "Terminal"}</button>)}

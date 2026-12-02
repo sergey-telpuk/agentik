@@ -9,7 +9,7 @@ import { BrandIcon } from "./BrandIcon";
  * (AGENTIK.md section 8, "dangerous agent output").
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isFinalState } from "../api/taskState";
 import type { AgentikApi, TaskEvent, TaskResult, TaskSummary } from "../api/types";
 import { DiffView } from "./DiffView";
@@ -40,28 +40,49 @@ function progressOf(events: readonly TaskEvent[], reply: string): TaskEvent[] {
   });
 }
 
+/** Merge replay-safe message fragments; completed snapshots replace their deltas. */
+export function mergeChatEvents(previous: readonly TaskEvent[], fresh: readonly TaskEvent[]): TaskEvent[] {
+  const merged = [...previous];
+  for (const event of fresh) {
+    if (event.kind !== "message" || event.role !== "agent") {
+      const index = "itemId" in event && event.itemId ? merged.findIndex(old => old.kind === event.kind && "itemId" in old && old.itemId === event.itemId) : -1;
+      if (index >= 0) merged[index] = { ...event, seq: merged[index]?.seq ?? event.seq };
+      else merged.push(event);
+      continue;
+    }
+    let index = -1;
+    for (let i = merged.length - 1; i >= 0; i--) {
+      const old = merged[i];
+      if (old?.kind === "message" && old.role === "agent" &&
+        (event.itemId ? old.itemId === event.itemId : old.itemId === undefined && old.delta === true)) { index = i; break; }
+    }
+    const old = merged[index];
+    if (index >= 0 && old?.kind === "message") {
+      merged[index] = { ...event, seq: old.seq, text: event.delta ? old.text + event.text : event.text };
+    } else merged.push(event);
+  }
+  return merged;
+}
+
 export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval, onReuse }: Props) {
+  const lastSeq = useRef(0);
   const [events, setEvents] = useState<readonly TaskEvent[]>([]);
   const [result, setResult] = useState<TaskResult | null>(null);
   const [resultError, setResultError] = useState<string | null>(null);
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
-  // Only a turn that is still running when it appears is streamed. Finished
-  // turns are read once, so opening a long conversation stays cheap.
-  const [streamed] = useState(() => !isFinalState(task.state));
   const final = isFinalState(task.state);
   const taskId = task.id;
 
   useEffect(() => {
-    if (!streamed) return;
     return api.streamEvents(computerId, taskId, 0, (update) => {
       onTask(update.task);
-      setEvents((previous) => {
-        const last = previous.at(-1)?.seq ?? 0;
-        const fresh = update.events.filter((e) => e.seq > last);
-        return fresh.length === 0 ? previous : [...previous, ...fresh];
-      });
+      const fresh = update.events.filter(e => e.seq > lastSeq.current);
+      if (fresh.length > 0) {
+        lastSeq.current = Math.max(lastSeq.current, ...fresh.map(e => e.seq));
+        setEvents(previous => mergeChatEvents(previous, fresh));
+      }
     });
-  }, [api, computerId, taskId, streamed, onTask]);
+  }, [api, computerId, taskId, onTask]);
 
   useEffect(() => {
     if (!final) return;
@@ -79,15 +100,17 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
   const status = taskStatus(task.state);
   const reply = result?.output ?? "";
   const progress = useMemo(() => progressOf(events, reply), [events, reply]);
+  const messages = events.filter((e): e is Extract<TaskEvent, { kind: "message" }> => e.kind === "message" && e.role === "agent");
+  const visibleProgress = progress.filter(e => e.kind !== "state");
   const pending = task.pendingApproval;
-  const latestActivity = [...progress].reverse().find(event => event.kind === "command" || event.kind === "file_change" || event.kind === "message");
-  const thinking = task.state === "running" && latestActivity === undefined;
+  const latestActivity = [...progress].reverse().find(event => event.kind === "command" || event.kind === "file_change" || event.kind === "message" || event.kind === "activity");
+  const thinking = task.state === "running" && latestActivity?.kind === "activity" && latestActivity.label === "Thinking…";
   const activityText = latestActivity?.kind === "command" ? `Command: ${latestActivity.command}`
     : latestActivity?.kind === "file_change" ? `Updated ${latestActivity.path}`
-    : latestActivity?.kind === "message" ? latestActivity.text : null;
+    : latestActivity?.kind === "activity" ? latestActivity.label : null;
   const activeLabel = task.state === "accepted" ? "Queued"
     : task.state === "starting" ? "Starting agent…"
-    : thinking ? "Thinking…" : task.state === "running" ? "Working…" : status.label;
+    : thinking ? "Thinking…" : task.state === "running" ? (latestActivity?.kind === "message" ? "Responding…" : "Working…") : status.label;
 
   async function copy(text: string): Promise<void> {
     setCopied((await copyText(text)) ? "copied" : "failed");
@@ -105,12 +128,7 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
       <div className="bubble bubble-agent" role="group" aria-label="Agent reply">
         <div className="bubble-head">
           <span className="bubble-sender brand-label"><BrandIcon name={task.agent} />{agentLabel(task.agent)}</span>
-          {/* A small chip while the turn runs. A turn that succeeded needs none; the reply speaks for itself.
-              Other endings keep their chip, because "cancelled" has no other sign in the bubble. */}
-          {task.state === "running" ? <span className="chip chip-info thinking-status" role="status"><BroccoliSpinner /><span className="chip-label">{activeLabel}</span></span> : task.state !== "succeeded" && <StatusChip tone={status.tone} label={activeLabel} pulse={status.pulse} />}
         </div>
-
-        {!final && activityText && <p className="hint bubble-detail clamp-2" role="status">{activityText}</p>}
 
         {pending !== null && (
           <div className="attention-row">
@@ -121,14 +139,24 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
           </div>
         )}
 
-        {progress.length > 0 && (
+        {result === null && visibleProgress.length > 0 && (
+          <div className="streaming-reply" aria-label="Response in progress" aria-busy={!final}>
+            {visibleProgress.map(event => event.kind === "steer" ? <div key={event.seq} className="bubble bubble-user"><small>Steer</small><p className="plain">{event.text}</p></div> : event.kind === "message" ?
+              <div key={event.seq} className="bubble-reply plain">{event.text}</div> : event.kind === "activity" ? null :
+              <details key={event.seq} className="live-tool">
+                <summary>{event.kind === "command" ? event.command : event.kind === "file_change" ? `Changed ${event.path}` : "Permission and status"}</summary>
+                <Timeline events={[event]} agentName={agentLabel(task.agent)} />
+              </details>)}
+          </div>
+        )}
+        {result !== null && visibleProgress.length > 0 && (
           <details className="bubble-steps">
-            <summary>{`Show steps (${progress.length})`}</summary>
-            <Timeline events={progress} agentName={agentLabel(task.agent)} />
+            <summary>{`Activity (${visibleProgress.length})`}</summary>
+            <Timeline events={visibleProgress} agentName={agentLabel(task.agent)} />
           </details>
         )}
 
-        {final && result === null && resultError === null && (
+        {final && result === null && resultError === null && messages.length === 0 && (
           <p className="hint" role="status">
             Loading the reply…
           </p>
@@ -176,6 +204,10 @@ export function Turn({ api, computerId, task, copyText, onTask, onReviewApproval
         {result !== null && reply === "" && result.state === "succeeded" && (
           <p className="hint">The agent returned no text.</p>
         )}
+
+        {task.state !== "succeeded" && <div className="turn-activity" role="status">
+          {task.state === "running" ? <><BroccoliSpinner /><span className="chip-label">{thinking ? "Thinking…" : activityText ?? activeLabel}</span></> : <StatusChip tone={status.tone} label={activeLabel} pulse={status.pulse} />}
+        </div>}
 
         {result?.diff !== null && result?.diff !== undefined && (
           <div className="bubble-changes">

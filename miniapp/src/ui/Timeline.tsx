@@ -12,6 +12,8 @@ import type { TaskEvent } from "../api/types";
 import { clockTime, sentence } from "./format";
 
 const KIND_LABEL: Readonly<Record<TaskEvent["kind"], string>> = {
+  activity: "Activity",
+  steer: "You · Steer",
   state: "State",
   message: "Message",
   command: "Command",
@@ -23,6 +25,8 @@ const KIND_LABEL: Readonly<Record<TaskEvent["kind"], string>> = {
 
 function Body({ event }: { event: TaskEvent }) {
   switch (event.kind) {
+    case "steer": return <p className="event-text plain">{event.text}</p>;
+    case "activity": return <p className="event-text">{event.label}</p>;
     case "state":
       return (
         <p className="event-text">

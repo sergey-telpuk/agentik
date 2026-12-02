@@ -84,7 +84,7 @@ func (a *Adapter) Models(ctx context.Context) codex.ModelCatalog {
 func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb codex.TurnCallbacks) (codex.ActiveTurn, error) {
 	args := []string{"--print", "--output-format", "stream-json"}
 	if a.ID == "claude" {
-		args = append(args, "--verbose", "--permission-mode", "manual", "--permission-prompts", "host", "--permission-prompt-tool", "stdio", "--input-format", "stream-json")
+		args = append(args, "--verbose", "--include-partial-messages", "--permission-mode", "manual", "--permission-prompts", "host", "--permission-prompt-tool", "stdio", "--input-format", "stream-json")
 	}
 	if req.ThreadID != "" {
 		args = append(args, "--resume="+req.ThreadID)
@@ -93,7 +93,7 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 		args = append(args, "--model="+req.Model)
 	}
 	if a.ID != "claude" {
-		args = append(args, "--trust", "--", req.Prompt)
+		args = append(args, "--stream-partial-output", "--trust", "--", req.Prompt)
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	cmd := exec.CommandContext(runCtx, a.binary(), args...)
@@ -164,6 +164,7 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 				cancel()
 			}
 		}
+		stream := chatStream{agent: a.ID}
 		started := false
 		for scanner.Scan() {
 			var msg struct {
@@ -226,13 +227,7 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 					cb.OnStarted(result.ThreadID, result.TurnID)
 				}
 			}
-			if msg.Type == "assistant" {
-				for _, part := range msg.Message.Content {
-					if part.Type == "text" && cb.OnEvent != nil {
-						cb.OnEvent(codex.Event{Kind: codex.EventDelta, ThreadID: result.ThreadID, TurnID: result.TurnID, Text: part.Text})
-					}
-				}
-			}
+			stream.accept(scanner.Bytes(), cb.OnEvent)
 			if msg.Type == "result" {
 				if stdin != nil {
 					_ = stdin.Close()

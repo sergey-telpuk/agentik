@@ -1623,4 +1623,15 @@ select.model-chip {
 .chat-terminal-panel > .terminal-screen:not(.terminal-screen-full) .page-body { padding: 8px 0; }
 
 .chat-bottom-bar { display: flex; flex-direction: column; gap: 8px; }
-.chat-completion { font-size: 13px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 10px; margin-bottom:0; border:1px solid var(--separator); border-radius:14px; background:var(--section-bg); }
+
+.streaming-reply { display: flex; flex-direction: column; gap: 16px; }
+.streaming-reply[aria-busy="true"] .bubble-reply:last-child::after {
+  content: ""; display: inline-block; width: 7px; height: 1em;
+  margin-left: 4px; background: var(--hint); vertical-align: text-bottom;
+}
+.bubble-steps .event { background: transparent; box-shadow: none; padding: 8px 0; }
+.bubble-steps .event-who { text-transform: none; letter-spacing: normal; }
+.turn-activity { display: flex; align-items: center; gap: 8px; color: var(--hint); font-size: 14px; min-height: 28px; }
+.turn-activity .chip-label { overflow-wrap: anywhere; }
+.live-tool { border-left: 2px solid var(--separator); padding: 4px 12px; color: var(--hint); }
+.live-tool summary { cursor: pointer; min-height: 36px; align-content: center; overflow-wrap: anywhere; font-size: 14px; }

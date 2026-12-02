@@ -261,7 +261,7 @@ describe("App flows on mock data", () => {
     expect(heading()).toBe("Chat");
     await advance(3000);
     expect(document.body.textContent).toContain("Continues on your computer.");
-    expect(document.body.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Working…");
+    expect(document.body.querySelector(".bubble-agent .chip-label")?.textContent).toBe("Responding…");
     expect(find("Stop response").disabled).toBe(false);
     expect((document.body.querySelector(".composer-send") ?? find("Send")) as HTMLButtonElement).toHaveProperty("disabled", true);
     await advance(20_000);
@@ -355,7 +355,7 @@ describe("App flows on mock data", () => {
     expect(document.body.textContent).toContain("You denied this request.");
     await advance(5000);
     expect(document.body.querySelector(".bubble-agent .chip")).toBeNull();
-    expect(document.body.textContent).toContain("Show steps");
+    expect(document.body.textContent).toContain("Activity (");
   });
 
   it("shows recovery_required with its explanation and no automatic retry", async () => {

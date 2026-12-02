@@ -72,6 +72,7 @@ func (a *AppServerAdapter) Capabilities() Capabilities {
 	return Capabilities{
 		SupportsResume: true,
 		SupportsCancel: true,
+		SupportsSteer:  true,
 	}
 }
 
@@ -377,6 +378,20 @@ func (t *appServerTurn) writeJSON(v any) error {
 	return err
 }
 
+func (t *appServerTurn) Steer(ctx context.Context, prompt string) error {
+	t.stateMu.Lock()
+	threadID, turnID, done := t.threadID, t.turnID, t.completed != nil
+	t.stateMu.Unlock()
+	if done || threadID == "" || turnID == "" {
+		return fmt.Errorf("the active turn has already ended or has not started")
+	}
+	_, err := t.call(ctx, "turn/steer", map[string]any{
+		"threadId": threadID, "expectedTurnId": turnID,
+		"input": []map[string]any{{"type": "text", "text": prompt, "text_elements": []any{}}},
+	})
+	return err
+}
+
 func (t *appServerTurn) Interrupt(ctx context.Context) error {
 	t.stateMu.Lock()
 	threadID := t.threadID
@@ -647,7 +662,7 @@ func (t *appServerTurn) handleNotification(method string, params json.RawMessage
 			})
 		}
 
-	case "item/completed":
+	case "item/started", "item/completed":
 		var p struct {
 			ThreadID string `json:"threadId"`
 			TurnID   string `json:"turnId"`
@@ -660,7 +675,7 @@ func (t *appServerTurn) handleNotification(method string, params json.RawMessage
 			} `json:"item"`
 		}
 		if json.Unmarshal(params, &p) == nil {
-			if p.Item.Type == "agentMessage" && p.Item.Text != "" {
+			if method == "item/completed" && p.Item.Type == "agentMessage" && p.Item.Text != "" {
 				t.stateMu.Lock()
 				t.finalText = p.Item.Text
 				t.stateMu.Unlock()
@@ -668,6 +683,10 @@ func (t *appServerTurn) handleNotification(method string, params json.RawMessage
 			payload := map[string]any{
 				"item_type": p.Item.Type,
 				"item_id":   p.Item.ID,
+				"status":    "running",
+			}
+			if method == "item/completed" {
+				payload["status"] = "completed"
 			}
 			if p.Item.Text != "" {
 				payload["text"] = truncateStr(p.Item.Text, 8*1024)

@@ -51,8 +51,8 @@ describe("live mapping", () => {
     expect(taskSummaryFromView(odd, 0).state).toBe("recovery_required");
   });
 
-  it("maps session events one to one and leaves streaming fragments out of the timeline", () => {
-    expect(timelineEventFromSession(event("delta", { text: "par" }), "repo")).toBeNull();
+  it("maps streaming text and activity without exposing reasoning content", () => {
+    expect(timelineEventFromSession(event("delta", { text: "par", item_id: "m1" }), "repo")).toMatchObject({ kind: "message", text: "par", delta: true, itemId: "m1" });
     expect(timelineEventFromSession(event("diff", { diff: "diff --git a/x b/x" }), "repo")).toBeNull();
     expect(timelineEventFromSession(event("status", { state: "running", message: "go" }), "repo")).toEqual({
       seq: 7,
@@ -67,7 +67,7 @@ describe("live mapping", () => {
       command: "npm test",
       exitCode: null,
     });
-    expect(timelineEventFromSession(event("item", { item_type: "reasoning", text: "thinking" }), "repo")).toBeNull();
+    expect(timelineEventFromSession(event("item", { item_type: "reasoning", text: "private reasoning" }), "repo")).toEqual({ seq: 7, at: 200_000, kind: "activity", label: "Thinking…" });
     expect(timelineEventFromSession(event("approval_resolved", { approval_id: "a1", status: "declined" }), "repo")).toMatchObject({
       kind: "approval_resolved",
       outcome: { approvalId: "a1", decision: "deny" },

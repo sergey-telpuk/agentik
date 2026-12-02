@@ -66,6 +66,7 @@ export type AgentStatusWire = "ready" | "not_authenticated" | "unknown" | "unsup
  * from older ones, so each is optional.
  */
 export interface AgentInfo {
+  readonly capabilities?: { readonly supports_steer?: boolean };
   readonly name: string;
   readonly available: boolean;
   readonly authenticated: boolean;
