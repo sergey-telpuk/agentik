@@ -14,11 +14,11 @@ import (
 	"os"
 	"path/filepath"
 
-	_ "modernc.org/sqlite" // pure-Go driver: no cgo, so cross-builds stay self-contained
+	_ "github.com/mattn/go-sqlite3"
 )
 
-// driverName is the database/sql driver registered by modernc.org/sqlite.
-const driverName = "sqlite"
+// driverName is used for plaintext migration sources and isolated tests.
+const driverName = "sqlite3"
 
 // dbFileMode keeps the database readable only by its owner: it holds task
 // history and prompts. On Windows the mode is not enforced (Go maps it only to
@@ -35,8 +35,9 @@ type migration struct {
 
 // DB wraps the SQLite handle used by the daemon.
 type DB struct {
-	sql  *sql.DB
-	path string
+	sql    *sql.DB
+	path   string
+	unlock func() error
 }
 
 // Open opens the database at path, creating it and applying any pending
@@ -55,6 +56,10 @@ func Open(ctx context.Context, path string) (*DB, error) {
 		return nil, fmt.Errorf("storage: open database: %w", err)
 	}
 
+	return initialize(ctx, path, handle)
+}
+
+func initialize(ctx context.Context, path string, handle *sql.DB) (*DB, error) {
 	// SQLite permits a single writer. Confining the pool to one connection
 	// removes write contention and, for an in-memory database, keeps every
 	// query on the one connection that holds the data.
@@ -103,6 +108,7 @@ func (db *DB) configure(ctx context.Context) error {
 		// Enforce the REFERENCES clauses in the schema. SQLite ignores
 		// them unless this is switched on per connection.
 		"PRAGMA foreign_keys = ON",
+		"PRAGMA temp_store = MEMORY",
 		// Survive an abrupt power loss without a torn database, and let
 		// reads proceed while a write is in flight.
 		"PRAGMA journal_mode = WAL",
@@ -215,6 +221,9 @@ func (db *DB) Path() string { return db.path }
 
 // Close releases the database handle.
 func (db *DB) Close() error {
+	if db.unlock != nil {
+		defer db.unlock()
+	}
 	if err := db.sql.Close(); err != nil {
 		return fmt.Errorf("storage: close database: %w", err)
 	}

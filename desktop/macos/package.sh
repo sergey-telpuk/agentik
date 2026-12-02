@@ -13,6 +13,7 @@ staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 app="$staging/Agentik.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp -R "$source_dir/../../third_party/notices" "$app/Contents/Resources/licenses"
 xcrun swiftc -O -target "$target-apple-macosx13.0" -module-cache-path "$staging/swift-cache" "$source_dir/Agentik.swift" -o "$app/Contents/MacOS/Agentik"
 cp "$daemon_binary" "$app/Contents/MacOS/agentik-daemon"
 chmod 755 "$app/Contents/MacOS/Agentik" "$app/Contents/MacOS/agentik-daemon"

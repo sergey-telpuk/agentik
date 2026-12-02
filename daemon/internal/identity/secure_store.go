@@ -130,19 +130,26 @@ func (s *SecureStore) LoadOrCreate() (*Identity, bool, error) {
 	return id, created, nil
 }
 
-type systemSecrets struct{}
+type systemSecrets struct{ service string }
+
+func (s systemSecrets) name() string {
+	if s.service != "" {
+		return s.service
+	}
+	return keychainService
+}
 
 const keychainService = "com.agentik.identity"
 
-func (systemSecrets) get(account string) ([]byte, error) {
+func (s systemSecrets) get(account string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.CommandContext(ctx, "/usr/bin/security", "find-generic-password", "-s", keychainService, "-a", account, "-w")
+		cmd = exec.CommandContext(ctx, "/usr/bin/security", "find-generic-password", "-s", s.name(), "-a", account, "-w")
 	case "linux":
-		cmd = exec.CommandContext(ctx, "secret-tool", "lookup", "service", keychainService, "account", account)
+		cmd = exec.CommandContext(ctx, "secret-tool", "lookup", "service", s.name(), "account", account)
 	default:
 		return nil, errors.New("identity: no supported system secret store")
 	}
@@ -162,7 +169,7 @@ func (systemSecrets) get(account string) ([]byte, error) {
 	}
 	return raw, nil
 }
-func (systemSecrets) put(account string, raw []byte) error {
+func (s systemSecrets) put(account string, raw []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	encoded := base64.StdEncoding.EncodeToString(raw)
@@ -172,9 +179,9 @@ func (systemSecrets) put(account string, raw []byte) error {
 		// Interactive command mode reads the secret from a pipe, never process argv.
 		// account and encoded are hex/base64, so neither can inject a command.
 		cmd = exec.CommandContext(ctx, "/usr/bin/security", "-i")
-		cmd.Stdin = strings.NewReader("add-generic-password -s " + keychainService + " -a " + account + " -w " + encoded + "\n")
+		cmd.Stdin = strings.NewReader("add-generic-password -s " + s.name() + " -a " + account + " -w " + encoded + "\n")
 	case "linux":
-		cmd = exec.CommandContext(ctx, "secret-tool", "store", "--label=Agentik computer identity", "service", keychainService, "account", account)
+		cmd = exec.CommandContext(ctx, "secret-tool", "store", "--label=Agentik computer identity", "service", s.name(), "account", account)
 		cmd.Stdin = strings.NewReader(encoded)
 	default:
 		return errors.New("identity: no supported system secret store")

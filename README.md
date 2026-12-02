@@ -25,7 +25,7 @@ The window includes QR pairing, computer name, Start/Stop, connected phones, ind
 
 State is stored in `$XDG_CONFIG_HOME/agentik`, defaulting to `~/.config/agentik`. Install and authenticate agent CLIs under the account running Agentik. Other distributions can use the separate `Agentik-linux-*.tar.gz` CLI archives: extract and run `./agentik -pair`. These archives do not contain the desktop window or install dependencies. Install `libsecret-tools` and an unlocked Secret Service provider first; see [CLI installation](AGENT.md#linux-cli).
 
-CI tests the GTK window under Xvfb with a disposable daemon, including pairing display, confirmations and child-process shutdown. It installs and smoke-tests the x86-64 package. ARM64 daemon binaries are cross-compiled; testing on a physical ARM64 Linux desktop remains necessary.
+CI tests the GTK window under Xvfb with a disposable daemon, including pairing display, confirmations and child-process shutdown. It installs and smoke-tests the x86-64 package. Daemon binaries are built and tested natively for both architectures; testing on a physical ARM64 Linux desktop remains necessary.
 
 ## Chats and terminal
 
@@ -90,7 +90,7 @@ Relay issuance is capped per device and globally across device identities. Signa
 
 Agent, discovery and remote-shell subprocesses receive a filtered environment without `AGENTIK_*` variables, including TURN secrets. This prevents accidental inheritance, not deliberate access to same-user configuration files or secrets reintroduced by shell startup scripts.
 
-The current SQLite history database is not encrypted by Agentik. Desktop identity keys are held in macOS Keychain or Linux Secret Service. Existing plaintext identities are migrated without changing the keys or pairings, then removed after verification. An unavailable keychain stops startup; there is no silent plaintext fallback. Linux needs `libsecret-tools` and an unlocked Secret Service provider. Disk encryption, backups and the security of the operating-system account remain separate responsibilities.
+The production history database is encrypted with SQLCipher, including data pages in WAL/journals. A separate random 256-bit database key is held in macOS Keychain or Linux Secret Service. Existing plaintext databases are exported into a verified encrypted file on startup before replacement; chats and pairings are preserved. Stop the previous app before upgrading. Loss of the database key requires restoring that key; Agentik does not silently replace the database. Existing plaintext backups and deleted SSD blocks are not retroactively protected. Desktop identity keys are held in macOS Keychain or Linux Secret Service. Existing plaintext identities are migrated without changing the keys or pairings, then removed after verification. An unavailable keychain stops startup; there is no silent plaintext fallback. Linux needs `libsecret-tools` and an unlocked Secret Service provider. Disk encryption, backups and the security of the operating-system account remain separate responsibilities.
 
 Phone private keys require Telegram SecureStorage. A missing or failing SecureStorage backend produces an explicit unsupported-storage error; the private-key store never falls back to DeviceStorage, localStorage, sessionStorage or IndexedDB. Non-secret pinned-computer metadata may still use DeviceStorage. SecureStorage does not protect against modified Mini App code that can read stored values.
 
@@ -102,7 +102,7 @@ History cleanup affects Agentik's database, not agent-owned histories, backups, 
 
 ## Development
 
-Requirements: Node.js 22.13 or later, Go as pinned in `daemon/go.mod`, and Xcode command line tools for the native macOS host.
+Requirements: Node.js 22.13 or later, Go as pinned in `daemon/go.mod`, a native C compiler and Tcl. macOS needs Xcode command line tools; Linux build hosts need `build-essential libssl-dev tcl pkg-config`. Source `scripts/sqlcipher-env.sh` from the repository root before Go builds/tests; it verifies and builds pinned SQLCipher. This requires CGO. macOS uses CommonCrypto; Linux links OpenSSL.
 
 | Directory | Purpose |
 | --- | --- |
@@ -126,6 +126,7 @@ In development builds, the `/?scenario=happy` URL uses demo data for UI developm
 Run checks from the repository root:
 
 ```sh
+source scripts/sqlcipher-env.sh
 (cd miniapp && npm run typecheck && npm run lint && npm test && npm run build)
 (cd relay && npm ci && npm run typecheck && npm test)
 (cd daemon && GOTOOLCHAIN=auto go test -race ./... && GOTOOLCHAIN=auto go vet ./...)
@@ -134,12 +135,13 @@ Run checks from the repository root:
 Build a local daemon, then package the macOS application:
 
 ```sh
+source scripts/sqlcipher-env.sh
 mkdir -p dist
-(cd daemon && GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o ../dist/agentik-darwin-arm64 ./cmd/agentik)
+(cd daemon && GOTOOLCHAIN=auto go build -o ../dist/agentik-darwin-arm64 ./cmd/agentik)
 bash desktop/macos/package.sh dist/agentik-darwin-arm64 arm64 local dist
 ```
 
-That example targets an Apple Silicon development machine. Intel packaging needs an `amd64` daemon binary and the `amd64` packaging argument. See [macOS packaging](desktop/macos/README.md) for signing and release checks.
+That example targets an Apple Silicon development machine. Run this example on Apple Silicon. Intel builds need a native Intel build host, an `amd64` daemon binary and the `amd64` packaging argument. See [macOS packaging](desktop/macos/README.md) for signing and release checks.
 
 ## Publication and troubleshooting
 

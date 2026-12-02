@@ -1,7 +1,6 @@
 # Security boundaries and verification
 
-Agentik stores chat history and agent output on the computer, in a SQLite database
-that Agentik does not encrypt (see the README). The Mini App keeps its device
+Agentik stores chat history and agent output on the computer, in a SQLCipher-encrypted SQLite database. The Mini App keeps its device
 pairing; it does not persist chat history. Pairing grants access to local agents,
 files, and a terminal running as the desktop user.
 
@@ -40,6 +39,39 @@ affected component, steps to reproduce, and the version or commit you tested.
 - Launch parameters are read into memory without the SDK's sessionStorage cache;
   the legacy `tapps/launchParams` entry is removed. Telegram itself supplies
   launch parameters in the WebView URL, outside Agentik's control.
+
+## History encryption at rest
+
+Production uses SQLCipher 4.21.0 with a random 256-bit raw key stored separately
+from device identity under `com.agentik.database` in the OS secure store. The key
+is not written to the database directory or logged. Database pages and journal/WAL
+data are encrypted; temporary SQL stores are forced into memory at compile time.
+File sizes, timestamps and some journal metadata remain visible. Agent-owned
+histories, desktop settings, working files, swap and external backups are outside
+this protection. An unlocked same-user process can still access data or keys.
+
+Startup refuses a missing key for an encrypted database. It never replaces an
+unreadable database or falls back to plaintext. Back up the database together with
+its corresponding OS keychain entry; copying the database alone is insufficient.
+The key is independent of pairing keys, so revoking clients does not lose history.
+
+Upgrade migration runs before serving connections: stop the old app, obtain the
+key, checkpoint the plaintext database, export all tables to an encrypted staging
+file, verify SQLite integrity and SQLCipher page authentication, sync, then replace
+the source atomically. Interrupted exports are discarded and retried from the
+original; an interruption after replacement reopens the encrypted database. No
+plaintext backup is intentionally retained beside it. Old backups and remnants
+on SSDs/snapshots cannot be securely erased by this migration.
+
+A process-lifetime file lock prevents concurrent upgraded daemons from migrating
+or opening the same database. Older releases do not implement this lock and must
+be stopped before upgrade. Old plaintext-only releases cannot read the encrypted
+format; do not downgrade a running installation without a recovery plan.
+
+The build checks a pinned upstream SQLCipher archive digest. A small documented
+local adaptation of the MIT Go SQLite driver installs the key before any page
+access; it does not implement cryptography. A build linked to ordinary SQLite is
+rejected at runtime. CI builds/tests all four OS/architecture targets natively.
 
 ## Private keys and pairing invitations
 

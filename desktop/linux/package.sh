@@ -13,6 +13,8 @@ staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 root="$staging/root"
 mkdir -p "$root/usr/lib/agentik" "$root/usr/bin" "$root/usr/share/applications" "$root/DEBIAN"
+mkdir -p "$root/usr/share/doc/agentik"
+cp -R "$source_dir/../../third_party/notices" "$root/usr/share/doc/agentik/licenses"
 install -m 755 "$daemon_binary" "$root/usr/lib/agentik/agentik-daemon"
 install -m 755 "$source_dir/agentik.py" "$root/usr/lib/agentik/agentik.py"
 cat > "$root/usr/bin/agentik" <<'LAUNCHER'

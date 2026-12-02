@@ -48,7 +48,7 @@ Downloads are updated in place. If the manifest and archive disagree during publ
 ## macOS installation
 
 1. Extract the verified ZIP. Move `Agentik.app` to Applications and double-click it.
-2. For an upgrade, wait for active responses to finish and quit the old app before replacing it. Keep the previous application bundle for rollback; do not remove its data or Keychain entries.
+2. For an upgrade, wait for active responses to finish and quit the old app before replacing it. Do not remove data or Keychain entries. SQLCipher migration changes the on-disk format: older plaintext-only versions cannot read it, so keeping an old application bundle alone does not provide rollback.
 3. Current builds are ad-hoc signed, not Apple Developer ID signed or notarized. If Gatekeeper blocks launch, let the user approve the verified app in macOS Privacy & Security. Do not disable Gatekeeper or strip quarantine.
 4. Check the daemon version with `/Applications/Agentik.app/Contents/MacOS/agentik-daemon -version`. Adjust the path if installed elsewhere. Check the desktop status/log for relay registration and TURN availability.
 
@@ -104,13 +104,14 @@ A QR disappearing after local approval is expected. **New QR code** creates anot
 | --- | --- |
 | macOS state | `~/Library/Application Support/Agentik` |
 | Linux state | `$XDG_CONFIG_HOME/agentik`, default `~/.config/agentik` |
-| History | `agentik.db` plus SQLite journal sidecars |
+| History | SQLCipher-encrypted `agentik.db` plus journal sidecars |
+| Database key | Separate random 256-bit key in OS secure store (`com.agentik.database`) |
 | Desktop name | `desktop-settings.json` beside the database |
 | Computer private keys | macOS Keychain or Linux Secret Service |
 | Public identity marker | `identity.secure`; not a private-key backup |
 | Client storage | Private identity in Telegram SecureStorage; pairing metadata may use DeviceStorage; no persistent chat transcripts |
 
-CLI `-data-dir /absolute/path` changes the state directory and secure-store association. Moving the database alone does not migrate the identity. Preserve the OS keychain and existing directory during upgrades. History cleanup preserves pairings and working files; it does not erase agent-owned histories or external backups. An empty SQLite database still occupies space.
+CLI `-data-dir /absolute/path` changes the state directory and secure-store association. Moving the database alone does not migrate the identity. Preserve both identity and database-key entries in the OS keychain and the existing directory during upgrades. Existing plaintext history is migrated before the daemon accepts connections; this startup may take longer for a large database. History cleanup preserves pairings and working files; it does not erase agent-owned histories or external backups. An empty SQLite database still occupies space.
 
 Important daemon settings (inspect `agentik-cli -h` or `./agentik -h` for the complete current interface):
 
@@ -140,13 +141,14 @@ git status --short
 (cd miniapp && npm run dev -- --host 127.0.0.1)
 ```
 
-Use Node.js 22.13+ (CI uses Node 22) and the Go version in `daemon/go.mod` (currently 1.27.4). Go race tests need a native C toolchain. macOS packaging needs Xcode command line tools; Linux GUI checks need GTK/Python and Xvfb as installed in the Pages workflow.
+Use Node.js 22.13+ (CI uses Node 22) and the Go version in `daemon/go.mod` (currently 1.27.4). Go builds and race tests require CGO, a native C toolchain and Tcl. On Linux install `build-essential libssl-dev tcl pkg-config`. Source `scripts/sqlcipher-env.sh` before Go commands; it downloads, verifies and builds pinned SQLCipher. macOS packaging needs Xcode command line tools; Linux GUI checks need GTK/Python and Xvfb as installed in the Pages workflow.
 
 `http://127.0.0.1:5173/?scenario=happy` is an in-memory demo in development only. Production ignores `scenario`. It neither runs agents nor proves pairing, TURN or Telegram storage work.
 
 From the repository root:
 
 ```sh
+source scripts/sqlcipher-env.sh
 (cd miniapp && npm run typecheck && npm run lint && npm test && npm run build)
 (cd relay && npm run typecheck && npm test)
 (cd daemon && GOTOOLCHAIN=auto go vet ./... && GOTOOLCHAIN=auto go test -race ./...)

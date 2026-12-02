@@ -370,6 +370,7 @@ func TestWrapWords(t *testing.T) {
 
 // CLI unit tests use isolated files, never the developer's operating-system keychain.
 func init() {
+	openDatabase = storage.Open
 	newIdentityStore = func(dir string) (identityStore, error) { return identity.NewStore(dir) }
 }
 

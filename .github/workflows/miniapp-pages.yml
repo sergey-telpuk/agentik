@@ -26,58 +26,95 @@ env:
   DOWNLOADS_SUBDIR: downloads
 
 jobs:
-  daemon:
-    runs-on: ubuntu-latest
-    env:
-      GOTOOLCHAIN: go1.27.4 # pinned like daemon/go.mod
+  native-daemon:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            os: linux
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            os: linux
+            arch: arm64
+          - runner: macos-15-intel
+            os: darwin
+            arch: amd64
+          - runner: macos-15
+            os: darwin
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          fetch-depth: 0 # full history and tags, so a tag on HEAD can be found
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: daemon/go.mod
           cache-dependency-path: daemon/go.sum
-      - name: Vet
-        working-directory: daemon
-        run: go vet ./...
-      - name: Test
-        working-directory: daemon
-        run: go test -race ./...
-      - name: Build macOS and Linux binaries
-        # modernc.org/sqlite is pure Go, so CGO is not needed and the Darwin
-        # binaries cross-compile on Linux.
+      - name: Install SQLCipher build prerequisites
+        shell: bash
+        run: |
+          if [ "$(uname -s)" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y build-essential libssl-dev tcl pkg-config
+          fi
+      - name: Build and test encrypted daemon natively
+        shell: bash
+        run: |
+          source scripts/sqlcipher-env.sh
+          go -C daemon vet ./...
+          go -C daemon test -race ./...
+          mkdir -p downloads
+          version="sha-$(git rev-parse --short HEAD)"
+          link_flags="-s -w -X main.version=$version"
+          if [ "$(uname -s)" = Linux ]; then
+            link_flags="$link_flags -linkmode external -extldflags -static"
+          fi
+          go -C daemon build -tags libsqlite3,netgo,osusergo -trimpath -ldflags "$link_flags" \
+            -o "../downloads/agentik-${{ matrix.os }}-${{ matrix.arch }}" ./cmd/agentik
+          downloads/agentik-${{ matrix.os }}-${{ matrix.arch }} -version
+          if [ "$(uname -s)" = Linux ]; then
+            file downloads/agentik-${{ matrix.os }}-${{ matrix.arch }} | grep 'statically linked'
+          else
+            ! otool -L downloads/agentik-${{ matrix.os }}-${{ matrix.arch }} | grep -E '/opt/homebrew|/usr/local|libsqlcipher'
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-${{ matrix.os }}-${{ matrix.arch }}
+          path: downloads
+          if-no-files-found: error
+
+  daemon:
+    needs: native-daemon
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: downloads
+      - name: Assemble verified native downloads
         run: |
           set -euo pipefail
-          if tag="$(git describe --tags --exact-match HEAD 2>/dev/null)"; then
-            version="$tag"
-          else
-            version="sha-$(git rev-parse --short HEAD)"
-          fi
-          echo "Building daemon version: $version"
           out="$PWD/downloads"
-          mkdir -p "$out"
-          for target_os in darwin linux; do
-            for arch in arm64 amd64; do
-              (cd daemon && CGO_ENABLED=0 GOOS="$target_os" GOARCH="$arch" GOTOOLCHAIN=go1.27.4 \
-                go build -trimpath -ldflags "-s -w -X main.version=$version" \
-                -o "$out/agentik-$target_os-$arch" ./cmd/agentik)
-            done
-          done
-          "$out/agentik-linux-amd64" -version
+          chmod +x "$out"/agentik-*
+          version="sha-$(git rev-parse --short HEAD)"
           for arch in arm64 amd64; do
             package_dir="$(mktemp -d)"
             cp "$out/agentik-linux-$arch" "$package_dir/agentik"
             cp .github/downloads/README.txt "$package_dir/README.txt"
-            tar -C "$package_dir" -czf "$out/Agentik-linux-$arch.tar.gz" agentik README.txt
+            cp -R third_party/notices "$package_dir/licenses"
+            tar -C "$package_dir" -czf "$out/Agentik-linux-$arch.tar.gz" agentik README.txt licenses
             rm -rf "$package_dir"
           done
           cp .github/downloads/README.txt "$out/README.txt"
-          # index.html makes /downloads/ resolve instead of falling through to the
-          # Mini App's 404.html fallback.
+          cat third_party/notices/*.txt > "$out/THIRD-PARTY-NOTICES.txt"
           sed "s/@VERSION@/$version/g" .github/downloads/index.html > "$out/index.html"
-          (cd "$out" && sha256sum agentik-darwin-* agentik-linux-* Agentik-linux-*.tar.gz > SHA256SUMS && cat SHA256SUMS)
+          (cd "$out" && sha256sum agentik-darwin-* agentik-linux-* Agentik-linux-*.tar.gz > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: daemon-downloads

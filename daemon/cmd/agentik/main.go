@@ -125,6 +125,10 @@ type identityStore interface {
 	LoadOrCreate() (*identity.Identity, bool, error)
 }
 
+var openDatabase = func(ctx context.Context, path string) (*storage.DB, error) {
+	return storage.OpenEncrypted(ctx, path, identity.DatabaseKey)
+}
+
 var newIdentityStore = func(dir string) (identityStore, error) { return identity.NewSecureStore(dir) }
 
 func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) error {
@@ -170,7 +174,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	if err != nil {
 		return err
 	}
-	db, err := storage.Open(ctx, storage.DefaultPath(store.Dir()))
+	db, err := openDatabase(ctx, storage.DefaultPath(store.Dir()))
 	if err != nil {
 		return err
 	}
