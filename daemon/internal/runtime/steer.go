@@ -77,7 +77,7 @@ func (s *Service) handleTaskSteer(ctx context.Context, sess *secure.ManagedSessi
 		s.sendError(ctx, sess, req.RequestID, "internal", "could not commit instruction")
 		return
 	}
-	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	callCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	if err = turn.Steer(callCtx, p.Prompt); err != nil {
 		s.sendError(ctx, sess, req.RequestID, "delivery_unknown", "The agent did not confirm the instruction. Check the conversation before sending again.")

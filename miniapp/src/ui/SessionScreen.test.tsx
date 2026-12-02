@@ -255,11 +255,12 @@ describe("SessionScreen", () => {
     expect((window as { pwned?: number }).pwned).toBeUndefined();
   });
 
-  it("steers the active response separately from the queue and retains rejected input", async () => {
-    const h = harness([turn("t1", "work", "running", 0)], {}, [{ ...CODEX, supportsSteer: true }]);
+  it.each(["codex", "claude", "cursor-agent"])("steers %s separately from the queue and retains rejected input", async (agent) => {
+    const h = harness([{ ...turn("t1", "work", "running", 0), agent }], {}, [{ ...CODEX, id: agent, supportsSteer: true, steerMode: agent === "cursor-agent" ? "interrupt_resume" : "live" }]);
     const steer = vi.fn().mockResolvedValueOnce({ ok: false, error: { code: "not_running", message: "Turn ended" } }).mockResolvedValue({ ok: true, value: { accepted: true } });
     h.api.steerTask = steer;
     await render(h);
+    if (agent === "cursor-agent") expect(document.body.textContent).toContain("Steer stops Cursor and resumes this chat");
     await typeMessage("Focus on tests");
     const button = () => [...document.body.querySelectorAll("button")].find(b => b.textContent === "Steer")!;
     await act(async () => button().click()); await flush();

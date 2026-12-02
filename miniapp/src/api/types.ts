@@ -101,6 +101,7 @@ export interface AgentModel {
 
 export interface Agent {
   readonly supportsSteer?: boolean;
+  readonly steerMode?: "live" | "interrupt_resume";
   readonly id: AgentId;
   readonly name: string;
   /**

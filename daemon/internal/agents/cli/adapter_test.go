@@ -20,6 +20,64 @@ func TestMain(m *testing.M) {
 				os.Exit(9)
 			}
 		}
+		if mode == "claude_steer" {
+			scan := bufio.NewScanner(os.Stdin)
+			if !scan.Scan() {
+				os.Exit(20)
+			}
+			fmt.Println(`{"type":"control_response","response":{"request_id":"init","subtype":"success"}}`)
+			if !scan.Scan() {
+				os.Exit(21)
+			}
+			fmt.Println(`{"type":"system","subtype":"init","session_id":"s1"}`)
+			if !scan.Scan() {
+				os.Exit(22)
+			}
+			var steer struct {
+				UUID     string `json:"uuid"`
+				Priority string `json:"priority"`
+				Message  struct {
+					Content string `json:"content"`
+				} `json:"message"`
+			}
+			_ = json.Unmarshal(scan.Bytes(), &steer)
+			if steer.UUID == "" || steer.Priority != "now" || steer.Message.Content != "STEER_OK" {
+				os.Exit(23)
+			}
+			fmt.Println(`{"type":"result","subtype":"error_during_execution","session_id":"s1","is_error":true,"user_message_uuids":["initial"]}`)
+			fmt.Printf("{\"type\":\"user\",\"uuid\":%q}\n", steer.UUID)
+			fmt.Printf("{\"type\":\"result\",\"subtype\":\"success\",\"session_id\":\"s1\",\"result\":\"STEER_OK\",\"user_message_uuids\":[%q]}\n", steer.UUID)
+			os.Exit(0)
+		}
+		if strings.HasPrefix(mode, "cursor_steer") {
+			resumed := false
+			hasModel := false
+			for _, arg := range os.Args {
+				if arg == "--resume=s1" {
+					resumed = true
+				}
+				if arg == "--model=test-model" {
+					hasModel = true
+				}
+			}
+			if !hasModel {
+				os.Exit(24)
+			}
+			if resumed {
+				if os.Args[len(os.Args)-1] != "STEER_OK" {
+					os.Exit(25)
+				}
+				if mode == "cursor_steer_fail" {
+					os.Exit(26)
+				}
+				fmt.Println(`{"type":"system","subtype":"init","session_id":"s1"}`)
+				fmt.Println(`{"type":"result","subtype":"success","session_id":"s1","result":"STEER_OK"}`)
+				os.Exit(0)
+			}
+			fmt.Println(`{"type":"system","subtype":"init","session_id":"s1"}`)
+			time.Sleep(time.Minute)
+			os.Exit(27)
+		}
 		if mode == "wait" {
 			time.Sleep(time.Minute)
 			os.Exit(0)

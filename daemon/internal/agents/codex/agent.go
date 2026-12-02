@@ -6,9 +6,10 @@ import "context"
 
 // Capabilities declares what an agent adapter supports.
 type Capabilities struct {
-	SupportsResume bool `json:"supports_resume"`
-	SupportsSteer  bool `json:"supports_steer"`
-	SupportsCancel bool `json:"supports_cancel"`
+	SteerMode      string `json:"steer_mode,omitempty"`
+	SupportsResume bool   `json:"supports_resume"`
+	SupportsSteer  bool   `json:"supports_steer"`
+	SupportsCancel bool   `json:"supports_cancel"`
 }
 
 // AgentStatus describes availability and authentication state for diagnostics.

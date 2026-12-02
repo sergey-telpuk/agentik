@@ -27,7 +27,11 @@ type Adapter struct{ ID, Binary string }
 
 func (a *Adapter) Name() string { return a.ID }
 func (a *Adapter) Capabilities() codex.Capabilities {
-	return codex.Capabilities{SupportsResume: true, SupportsCancel: true}
+	mode := "live"
+	if a.ID != "claude" {
+		mode = "interrupt_resume"
+	}
+	return codex.Capabilities{SupportsResume: true, SupportsCancel: true, SupportsSteer: true, SteerMode: mode}
 }
 func (a *Adapter) binary() string {
 	if path, err := exec.LookPath(a.Binary); err == nil {
@@ -82,9 +86,15 @@ func (a *Adapter) Models(ctx context.Context) codex.ModelCatalog {
 	return cat
 }
 func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb codex.TurnCallbacks) (codex.ActiveTurn, error) {
+	if a.ID != "claude" {
+		return a.startCursorTurn(ctx, req, cb)
+	}
+	return a.startTurn(ctx, req, cb)
+}
+func (a *Adapter) startTurn(ctx context.Context, req codex.StartTurnRequest, cb codex.TurnCallbacks) (*turn, error) {
 	args := []string{"--print", "--output-format", "stream-json"}
 	if a.ID == "claude" {
-		args = append(args, "--verbose", "--include-partial-messages", "--permission-mode", "manual", "--permission-prompts", "host", "--permission-prompt-tool", "stdio", "--input-format", "stream-json")
+		args = append(args, "--verbose", "--include-partial-messages", "--replay-user-messages", "--permission-mode", "manual", "--permission-prompts", "host", "--permission-prompt-tool", "stdio", "--input-format", "stream-json")
 	}
 	if req.ThreadID != "" {
 		args = append(args, "--resume="+req.ThreadID)
@@ -119,7 +129,10 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 	cmd.Stderr = &diagnostics
 	// CLI diagnostics can contain local paths or account information. Errors sent
 	// to the phone come from the structured result, not raw stderr.
-	t := &turn{cancel: cancel, done: make(chan struct{})}
+	t := &turn{cancel: cancel, done: make(chan struct{}), cmd: cmd}
+	if stdin != nil {
+		t.input = newClaudeInput(stdin)
+	}
 	go func() {
 		defer close(t.done)
 		defer cancel()
@@ -156,10 +169,10 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 		result := codex.TurnResult{Status: codex.OutcomeTransportLost, ThreadID: req.ThreadID, Error: "Agent exited without a final result."}
 		scanner := bufio.NewScanner(stdout)
 		scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)
-		var encoder *json.Encoder
+		var encoder *claudeInput
 		if stdin != nil {
-			defer stdin.Close()
-			encoder = json.NewEncoder(stdin)
+			defer t.input.close()
+			encoder = t.input
 			if err := encoder.Encode(map[string]any{"type": "control_request", "request_id": "init", "request": map[string]any{"subtype": "initialize"}}); err != nil {
 				cancel()
 			}
@@ -168,9 +181,11 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 		started := false
 		for scanner.Scan() {
 			var msg struct {
-				Type      string `json:"type"`
-				RequestID string `json:"request_id"`
-				Request   struct {
+				Type             string   `json:"type"`
+				UUID             string   `json:"uuid"`
+				UserMessageUUIDs []string `json:"user_message_uuids"`
+				RequestID        string   `json:"request_id"`
+				Request          struct {
 					Subtype string          `json:"subtype"`
 					Tool    string          `json:"tool_name"`
 					Input   json.RawMessage `json:"input"`
@@ -193,6 +208,9 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 			}
 			if err := json.Unmarshal(scanner.Bytes(), &msg); err != nil {
 				continue
+			}
+			if encoder != nil && msg.Type == "user" {
+				encoder.receipt(msg.UUID)
 			}
 			if encoder != nil && msg.Type == "control_response" && msg.Response.RequestID == "init" {
 				if msg.Response.Subtype == "success" {
@@ -219,6 +237,9 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 			}
 			if msg.Session != "" {
 				result.ThreadID = msg.Session
+				t.mu.Lock()
+				t.threadID = msg.Session
+				t.mu.Unlock()
 			}
 			if !started && result.ThreadID != "" && (msg.Type == "assistant" || (msg.Type == "system" && msg.Subtype == "init")) {
 				started = true
@@ -229,8 +250,8 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 			}
 			stream.accept(scanner.Bytes(), cb.OnEvent)
 			if msg.Type == "result" {
-				if stdin != nil {
-					_ = stdin.Close()
+				if encoder != nil && !encoder.result(msg.UserMessageUUIDs) {
+					continue
 				}
 				result.ResultText = msg.Result
 				result.Error = ""
@@ -266,10 +287,14 @@ func (a *Adapter) StartTurn(ctx context.Context, req codex.StartTurnRequest, cb 
 }
 
 type turn struct {
-	cancel context.CancelFunc
-	done   chan struct{}
-	result codex.TurnResult
-	once   sync.Once
+	mu       sync.Mutex
+	threadID string
+	cmd      *exec.Cmd
+	input    *claudeInput
+	cancel   context.CancelFunc
+	done     chan struct{}
+	result   codex.TurnResult
+	once     sync.Once
 }
 
 func (t *turn) Interrupt(context.Context) error { t.once.Do(t.cancel); return nil }
@@ -287,4 +312,11 @@ func (d *cappedDiagnostics) Write(p []byte) (int, error) {
 		_, _ = d.Buffer.Write(p)
 	}
 	return n, nil
+}
+
+func (t *turn) Steer(ctx context.Context, prompt string) error {
+	if t.input == nil {
+		return fmt.Errorf("this process has no streaming input")
+	}
+	return t.input.Steer(ctx, prompt)
 }

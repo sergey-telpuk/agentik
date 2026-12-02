@@ -94,6 +94,7 @@ export function SessionScreen({
   // so the computer returns the same turn instead of starting a second one.
   const [request, setRequest] = useState<{ id: string; content: string } | null>(null);
   // The agent's models, for the chip in the composer. Empty hides the chip.
+  const [steerMode, setSteerMode] = useState<"live" | "interrupt_resume">("live");
   const [supportsSteer, setSupportsSteer] = useState(false);
   const [models, setModels] = useState<readonly AgentModel[]>([]);
   // The model picked in the chip; null follows the model of the last turn.
@@ -141,6 +142,7 @@ export function SessionScreen({
       if (cancelled || !result.ok) return;
       const selected = result.value.find((a) => a.id === sessionAgent);
       setSupportsSteer(selected?.supportsSteer === true);
+      setSteerMode(selected?.steerMode ?? "live");
       setModels(selected?.status === "available" ? (selected.models ?? []) : []);
     });
     return () => {
@@ -259,7 +261,7 @@ export function SessionScreen({
   const footer = (
     <div className="composer-area">
       {stopControl}
-      {active && <p className="hint">Next messages are queued on your computer.</p>}
+      {active && <p className="hint">Next messages are queued on your computer.{supportsSteer && (steerMode === "interrupt_resume" ? " Steer stops Cursor and resumes this chat with your instruction." : " Steer redirects the current response now.")}</p>}
       {sendError !== null && (
         <Notice tone="bad" alert title="The message was not sent">
           <p>{sendError}</p>

@@ -138,6 +138,7 @@ export function agentsFromInfo(list: readonly AgentInfo[]): Agent[] {
       return {
         id,
         supportsSteer: a.capabilities?.supports_steer === true,
+        steerMode: a.capabilities?.steer_mode === "interrupt_resume" ? "interrupt_resume" : "live",
         name: clip(text(a.display_name) ?? id, MAX_NAME_CHARS),
         status,
         version: a.version ?? null,
