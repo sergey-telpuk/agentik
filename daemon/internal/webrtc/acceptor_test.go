@@ -439,3 +439,43 @@ func TestPendingChannelSurvivesRelayDepartureUntilOriginalDeadline(t *testing.T)
 	}
 	waitFor(t, "abandoned negotiation deadline", time.Second, func() bool { return len(d.acc.Peers()) == 0 })
 }
+
+func TestDataChannelReadinessDoesNotDependOnOpenCallback(t *testing.T) {
+	relay := newTestRelay(t)
+	d := newDaemonSide(t, relay, ICEConfig{}, 10*time.Second)
+	phone := startPhone(t, d)
+	if err := phone.waitOpen(10 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "daemon channel", time.Second, func() bool { return d.acc.Connected(testConnID) })
+	d.acc.mu.Lock()
+	original := d.acc.peers[testConnID]
+	d.acc.mu.Unlock()
+	original.mu.Lock()
+	dc := original.dc
+	original.mu.Unlock()
+	// Use the real open channel without any callback-maintained peer state.
+	p := &peer{id: testConnID, dc: dc}
+	acc := &Acceptor{peers: map[string]*peer{testConnID: p}}
+	if !acc.Connected(testConnID) {
+		t.Fatal("open channel reported as not ready")
+	}
+	frame := []byte{1, 2, 3} // opaque transport fixture, not an application RPC
+	if err := acc.SendFrame(context.Background(), testConnID, frame); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-phone.msgs:
+		if !bytes.Equal(got, frame) {
+			t.Fatal("unexpected frame")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("frame was not delivered")
+	}
+	p.mu.Lock()
+	p.closed = true
+	p.mu.Unlock()
+	if err := acc.SendFrame(context.Background(), testConnID, frame); !errors.Is(err, ErrNotOpen) {
+		t.Fatalf("closed peer accepted frame: %v", err)
+	}
+}

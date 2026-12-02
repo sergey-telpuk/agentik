@@ -104,7 +104,6 @@ type peer struct {
 	mu         sync.Mutex
 	pc         *pion.PeerConnection
 	dc         *pion.DataChannel
-	open       bool
 	closed     bool
 	offered    bool
 	prologue   []byte
@@ -543,7 +542,10 @@ func (a *Acceptor) onDataChannel(p *peer, dc *pion.DataChannel) {
 
 	dc.OnOpen(func() {
 		p.mu.Lock()
-		p.open = true
+		if p.closed {
+			p.mu.Unlock()
+			return
+		}
 		if p.timer != nil {
 			p.timer.Stop()
 		}
@@ -598,9 +600,9 @@ func (a *Acceptor) SendFrame(_ context.Context, connectionID string, data []byte
 		return ErrNotOpen
 	}
 	p.mu.Lock()
-	dc, open := p.dc, p.open
+	dc, closed := p.dc, p.closed
 	p.mu.Unlock()
-	if dc == nil || !open || dc.ReadyState() != pion.DataChannelStateOpen {
+	if dc == nil || closed || dc.ReadyState() != pion.DataChannelStateOpen {
 		return ErrNotOpen
 	}
 	if dc.BufferedAmount() > MaxBufferedBytes {
@@ -621,7 +623,7 @@ func (a *Acceptor) Connected(connectionID string) bool {
 func (p *peer) isOpen() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.open && !p.closed
+	return !p.closed && p.dc != nil && p.dc.ReadyState() == pion.DataChannelStateOpen
 }
 
 func (a *Acceptor) closePeer(p *peer, reason string) {
