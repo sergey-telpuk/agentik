@@ -32,7 +32,7 @@ if [ "$(uname -s)" = Darwin ]; then
   cipher_system='-framework Security -framework CoreFoundation'
 else
   cipher_crypto="$(cc -print-file-name=libcrypto.a)"
-  cipher_system='-ldl -lpthread -lm'
+  cipher_system="$(pkg-config --static --libs libcrypto | sed 's/-lcrypto//g') -ldl -lpthread -lm"
 fi
 export CGO_ENABLED=1
 export CGO_CFLAGS="-I$cipher_root/include"

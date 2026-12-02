@@ -141,7 +141,7 @@ git status --short
 (cd miniapp && npm run dev -- --host 127.0.0.1)
 ```
 
-Use Node.js 22.13+ (CI uses Node 22) and the Go version in `daemon/go.mod` (currently 1.27.4). Go builds and race tests require CGO, a native C toolchain and Tcl. On Linux install `build-essential libssl-dev tcl pkg-config`. Source `scripts/sqlcipher-env.sh` before Go commands; it downloads, verifies and builds pinned SQLCipher. macOS packaging needs Xcode command line tools; Linux GUI checks need GTK/Python and Xvfb as installed in the Pages workflow.
+Use Node.js 22.13+ (CI uses Node 22) and the Go version in `daemon/go.mod` (currently 1.27.4). Go builds and race tests require CGO, a native C toolchain and Tcl. On Linux install `build-essential libssl-dev zlib1g-dev libzstd-dev libbrotli-dev tcl pkg-config`. Source `scripts/sqlcipher-env.sh` before Go commands; it downloads, verifies and builds pinned SQLCipher. macOS packaging needs Xcode command line tools; Linux GUI checks need GTK/Python and Xvfb as installed in the Pages workflow.
 
 `http://127.0.0.1:5173/?scenario=happy` is an in-memory demo in development only. Production ignores `scenario`. It neither runs agents nor proves pairing, TURN or Telegram storage work.
 

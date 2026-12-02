@@ -102,7 +102,7 @@ History cleanup affects Agentik's database, not agent-owned histories, backups, 
 
 ## Development
 
-Requirements: Node.js 22.13 or later, Go as pinned in `daemon/go.mod`, a native C compiler and Tcl. macOS needs Xcode command line tools; Linux build hosts need `build-essential libssl-dev tcl pkg-config`. Source `scripts/sqlcipher-env.sh` from the repository root before Go builds/tests; it verifies and builds pinned SQLCipher. This requires CGO. macOS uses CommonCrypto; Linux links OpenSSL.
+Requirements: Node.js 22.13 or later, Go as pinned in `daemon/go.mod`, a native C compiler and Tcl. macOS needs Xcode command line tools; Linux build hosts need `build-essential libssl-dev zlib1g-dev libzstd-dev libbrotli-dev tcl pkg-config`. Source `scripts/sqlcipher-env.sh` from the repository root before Go builds/tests; it verifies and builds pinned SQLCipher. This requires CGO. macOS uses CommonCrypto; Linux links OpenSSL.
 
 | Directory | Purpose |
 | --- | --- |
