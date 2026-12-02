@@ -4,11 +4,12 @@ Agentik lets you use AI coding agents installed on your computer from a Telegram
 
 ## Get started
 
-1. Download the macOS app for Apple Silicon or Intel from the [downloads page](https://sergey-telpuk.github.io/agentik/downloads/).
-2. Extract the ZIP, move `Agentik.app` to Applications, and double-click it. macOS 13 or later is required. Packages are currently ad-hoc signed, not notarized; macOS may require first-launch approval in Privacy & Security.
-3. Install and sign in to the agents you want to use on the computer: Codex, Claude Code, or Cursor Agent. Agentik uses their existing local authentication.
-4. Open Agentik in Telegram, scan the desktop QR code, and approve the phone in the desktop application.
-5. Create a chat, choose an available agent and model, and send a message. A working folder is optional; the default is the computer user's home directory.
+1. Open the Telegram bot [@AgentikclBot](https://t.me/AgentikclBot) and launch the Agentik Mini App.
+2. Download the macOS app for Apple Silicon or Intel from the [downloads page](https://sergey-telpuk.github.io/agentik/downloads/). For Linux, see the installation instructions below.
+3. Extract the ZIP, move `Agentik.app` to Applications, and double-click it. macOS 13 or later is required. Packages are currently ad-hoc signed, not notarized; macOS may require first-launch approval in Privacy & Security.
+4. Install and sign in to the agents you want to use on the computer: Codex, Claude Code, or Cursor Agent. Agentik uses their existing local authentication.
+5. Choose **New QR code** in the desktop app. In the Mini App opened through [@AgentikclBot](https://t.me/AgentikclBot), scan the QR code or paste the invitation, then approve the device on the computer.
+6. Create a chat, choose an available agent and model, and send a message. A working folder is optional; the default is the computer user's home directory.
 
 The [web application](https://sergey-telpuk.github.io/agentik/) is intended to run inside Telegram. Persistent phone identity requires Telegram SecureStorage; clients without a working SecureStorage backend cannot establish persistent access. DeviceStorage may hold non-secret computer pairing metadata, never a new phone private key. An ordinary browser is not a replacement for the Telegram client.
 
