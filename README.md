@@ -2,7 +2,9 @@
 
 Agentik lets you use AI coding agents installed on your computer from a Telegram Mini App. The phone provides chats and a remote terminal; the desktop application runs the agents and stores Agentik history.
 
-## Get started
+For coding agents and operators: [installation, configuration and deployment runbook](AGENT.md). Security details and artifact verification: [SECURITY.md](SECURITY.md).
+
+## Getting started
 
 1. Open the Telegram bot [@AgentikclBot](https://t.me/AgentikclBot) and launch the Agentik Mini App.
 2. Download the macOS app for Apple Silicon or Intel from the [downloads page](https://sergey-telpuk.github.io/agentik/downloads/). For Linux, see the installation instructions below.
@@ -19,9 +21,9 @@ The desktop window starts the daemon automatically. Stop/Start controls it; clos
 
 CI publishes native GTK desktop applications for Debian/Ubuntu, for x86-64 (`amd64`) and ARM64. Download the matching `.deb` from the [downloads page](https://sergey-telpuk.github.io/agentik/downloads/), open it in your software installer, then launch **Agentik** from the applications menu. If a graphical installer is unavailable, use `sudo apt install ./Agentik-linux-amd64.deb` with the matching filename. Run the application as your normal user.
 
-The window includes QR pairing, computer name, Start/Stop, connected phones, individual disconnection, access reset, and history/database controls. Closing it stops the daemon. Package dependencies install the GTK/Python runtime; it is not a dependency-free standalone executable.
+The window includes QR pairing, computer name, Start/Stop, connected phones, individual disconnection, access reset, and history/database controls. Closing it stops the daemon. Package dependencies install GTK/Python, `secret-tool` and a Secret Service provider. An unlocked user Secret Service and user D-Bus session are required; it is not a dependency-free standalone executable.
 
-State is stored in `$XDG_CONFIG_HOME/agentik`, defaulting to `~/.config/agentik`. Install and authenticate agent CLIs under the account running Agentik. Other distributions can use the separate `Agentik-linux-*.tar.gz` CLI archives: extract and run `./agentik -pair`. These archives do not contain the desktop window.
+State is stored in `$XDG_CONFIG_HOME/agentik`, defaulting to `~/.config/agentik`. Install and authenticate agent CLIs under the account running Agentik. Other distributions can use the separate `Agentik-linux-*.tar.gz` CLI archives: extract and run `./agentik -pair`. These archives do not contain the desktop window or install dependencies. Install `libsecret-tools` and an unlocked Secret Service provider first; see [CLI installation](AGENT.md#linux-cli).
 
 CI tests the GTK window under Xvfb with a disposable daemon, including pairing display, confirmations and child-process shutdown. It installs and smoke-tests the x86-64 package. ARM64 daemon binaries are cross-compiled; testing on a physical ARM64 Linux desktop remains necessary.
 
@@ -33,15 +35,18 @@ Use the pencil button in the chat list or chat header to rename a conversation. 
 
 Open terminal from a chat to start a shell in its working folder. The terminal includes special keys, clipboard controls, font sizing, and a command input. Tap the full-screen button beside the title to expand it without restarting the shell. Compatible Telegram clients also hide their surrounding chrome; other clients use the available window area.
 
-Leaving the terminal screen, losing the connection, stopping the desktop app, or reaching the inactivity timeout ends the shell. Terminal sessions do not support later reattachment. Commands run with the computer user's permissions.
+Switching between Chat, Changes and Terminal keeps the shell alive. Leaving the chat, losing the connection, stopping the desktop app, or reaching the inactivity timeout ends the shell. Terminal sessions do not support later reattachment. Commands run with the computer user's permissions.
 
 ## Data and access
 
 Agentik history is stored on the computer in SQLite:
 
-```text
-~/Library/Application Support/Agentik/agentik.db
-```
+| Platform | Default database path |
+| --- | --- |
+| macOS | `~/Library/Application Support/Agentik/agentik.db` |
+| Linux | `$XDG_CONFIG_HOME/agentik/agentik.db`, or `~/.config/agentik/agentik.db` |
+
+CLI `-data-dir` overrides the state directory. Private computer keys live in the operating-system keychain, not in this database; copying the database alone does not transfer an identity.
 
 The desktop app shows the full path and separate database/journal sizes. Its display name is saved in `desktop-settings.json` beside the database. The default name is `Agentik` and can be changed in the desktop window.
 
@@ -51,7 +56,7 @@ Desktop history cleanup and database recreation remove Agentik chats and saved f
 
 Connected phones are listed in the desktop app. Use **Rename** beside a phone to set or edit its name (up to 64 characters). Names are stored on the computer with the pairing and survive reconnects; renaming does not disconnect the phone. Disconnect closes a connection but keeps trust, so that phone can reconnect. **Reset access & new QR** revokes existing trust and requires phones to pair again. Ordinary **New QR** only renews the invitation. Local approval is required for pairing.
 
-Connections use WebRTC with an authenticated Noise session. The relay provides signaling and TURN fallback when direct connectivity is unavailable. TURN forwards encrypted traffic. Installed agents communicate with their respective providers under their own configuration and account; Agentik is not an offline model runner.
+Connections use WebRTC with an authenticated Noise session. The relay provides signaling. Connections require TURN over TLS with no direct-ICE fallback; TURN forwards Noise-encrypted traffic. Installed agents communicate with their respective providers under their own configuration and account; Agentik is not an offline model runner.
 
 ## Security advantages and trust boundaries
 
@@ -62,7 +67,7 @@ Agentik's main security advantage is reducing the infrastructure that must be tr
 | Protection | Practical benefit |
 | --- | --- |
 | Computer-owned history | Agentik does not maintain a central cloud database of your chats, tool output or terminal history. The phone fetches chats from the computer and does not persist transcripts. This reduces the amount of work content exposed by a breach of Agentik's signaling infrastructure. |
-| End-to-end encrypted remote connection | Application messages travel over a WebRTC DataChannel protected by an authenticated Noise session. TURN can forward the traffic when a direct connection is unavailable, but does not receive the session's plaintext. |
+| End-to-end encrypted remote connection | Application messages travel over a WebRTC DataChannel protected by an authenticated Noise session. TURN forwards the traffic without receiving the session's plaintext; direct candidates and their related addresses are not exposed. |
 | Pinned computer identity | Pairing pins the computer's public key. Subsequent handshakes reject a different key instead of silently trusting a replacement computer. Both peers' DTLS fingerprints are bound into the Noise handshake, so changing the underlying connection identity causes authentication to fail. |
 | Explicit admission of phones | A short-lived pairing invitation and approval on the computer are required before a new phone becomes trusted. Consumed or expired invitations cannot authorize another pairing. Knowing a computer identifier or a Telegram username alone is not authorization. |
 | Local control over access | The desktop app lists connected phones and can disconnect them individually or together. Reset access retires existing trust, invalidates outstanding invitations and requires fresh pairing. A simple disconnect intentionally does not revoke trust. |
@@ -79,13 +84,13 @@ Agentik's main security advantage is reducing the infrastructure that must be tr
 
 ### Limits of these protections
 
-The signaling service currently accepts clients that know a computer's public identifier before Noise authentication. They can learn presence and network metadata from SDP/ICE, and the daemon may send its short-lived TURN credentials while establishing a connection. Pinning protects authenticated application content; it is not pre-authentication admission control or IP-address privacy.
+The signaling service currently accepts clients that know a computer's public identifier before Noise authentication. They can learn presence and TURN endpoint metadata, and the daemon may send its short-lived TURN credentials while establishing a connection. TURN-only ICE and related-address redaction hide the computer's direct addresses from these peers. Pinning is not pre-authentication admission control; the TURN operator still sees source addresses.
 
 Relay issuance is capped per device and globally across device identities. Signaling client sessions are limited to two minutes, 256 signals and 1 MiB across both directions. These limits reduce abuse, but do not prevent arbitrary data being encoded in accepted signaling payloads or guarantee a cap on TURN bandwidth costs. Provider-side traffic quotas remain necessary. Workers observability is disabled in the repository configuration; that change takes effect only after deploying the relay configuration.
 
 Agent, discovery and remote-shell subprocesses receive a filtered environment without `AGENTIK_*` variables, including TURN secrets. This prevents accidental inheritance, not deliberate access to same-user configuration files or secrets reintroduced by shell startup scripts.
 
-The current SQLite history database is not encrypted by Agentik. Desktop identity keys are written to a file with owner-only permissions (`0600` on macOS/Linux); newly created identity directories use `0700`. Keys are not held in an OS keychain or hardware-backed keystore. Disk encryption, backups and the security of the operating-system account remain separate responsibilities.
+The current SQLite history database is not encrypted by Agentik. Desktop identity keys are held in macOS Keychain or Linux Secret Service. Existing plaintext identities are migrated without changing the keys or pairings, then removed after verification. An unavailable keychain stops startup; there is no silent plaintext fallback. Linux needs `libsecret-tools` and an unlocked Secret Service provider. Disk encryption, backups and the security of the operating-system account remain separate responsibilities.
 
 Phone private keys require Telegram SecureStorage. A missing or failing SecureStorage backend produces an explicit unsupported-storage error; the private-key store never falls back to DeviceStorage, localStorage, sessionStorage or IndexedDB. Non-secret pinned-computer metadata may still use DeviceStorage. SecureStorage does not protect against modified Mini App code that can read stored values.
 
@@ -93,7 +98,7 @@ Earlier versions allowed a phone private key in DeviceStorage. The new implement
 
 A paired phone can operate agents and a terminal with the computer user's permissions. Agentik is not an operating-system sandbox, and these protections do not prevent an authorized agent or shell command from reading, changing or deleting accessible files. Compromise of either endpoint can expose plaintext and access keys.
 
-History cleanup affects Agentik's database, not agent-owned histories, backups, screenshots or provider-side records. An already open chat currently needs to be reopened to discard its stale displayed transcript after desktop cleanup. Distribution checksums help detect a mismatched download; they are not independent proof of publisher authenticity. macOS packages remain ad-hoc signed rather than Developer ID signed and notarized.
+History cleanup affects Agentik's database, not agent-owned histories, backups, screenshots or provider-side records. An already open chat currently needs to be reopened to discard its stale displayed transcript after desktop cleanup. CI publishes signed GitHub artifact attestations for downloads and SHA256SUMS. Verify the signer identity and artifact digest as described in [SECURITY.md](SECURITY.md). macOS packages remain ad-hoc signed rather than Developer ID signed and notarized.
 
 ## Development
 
@@ -130,7 +135,7 @@ Build a local daemon, then package the macOS application:
 
 ```sh
 mkdir -p dist
-(cd daemon && GOTOOLCHAIN=auto go build -o ../dist/agentik-darwin-arm64 ./cmd/agentik)
+(cd daemon && GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o ../dist/agentik-darwin-arm64 ./cmd/agentik)
 bash desktop/macos/package.sh dist/agentik-darwin-arm64 arm64 local dist
 ```
 
@@ -142,7 +147,7 @@ Pushes to `main` trigger CI and the separate GitHub Pages workflow. The Pages wo
 
 Relay changes have a separate **Deploy relay** workflow, triggered by pushes affecting `relay/`. It validates the code, deploys the Worker and applies Durable Object migrations. Configure `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in repository Actions secrets; missing credentials fail the job rather than silently skipping deployment. The API token is exposed only to the deploy step, after installation and tests. Existing TURN provider secrets stay in the Cloudflare Worker configuration.
 
-For connection failures, check that the desktop app is running and inspect its connection log. Mobile networks may require TURN fallback. For missing agents, verify their installation and authentication under the same macOS user running Agentik. A successful connection does not imply that every agent is authenticated.
+For connection failures, check that the desktop app is running and inspect its connection log. All production connections require working TURN over TLS (`turns:`), including Wi-Fi connections; there is no direct-connection fallback. For missing agents, verify their installation and authentication under the same operating-system user running Agentik. A successful connection does not imply that every agent is authenticated.
 
 Known limitations under investigation include refreshing an already open transcript after desktop history cleanup, explicit target-computer selection for new chats when several computers are paired, and immediate display-name synchronization after first pairing or a rename. Reopen the chat to refetch its history. Real-device checks are still needed for Telegram keyboard and fullscreen behavior on each supported mobile platform.
 

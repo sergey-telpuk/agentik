@@ -28,7 +28,8 @@ A Developer ID certificate and notarization are required before advertising a
 warning-free first launch from a browser download.
 
 Manual release check: extract the archive, open the app in Finder, verify the
-QR and daemon output, Stop, Start, close the window, and verify both processes
+daemon output, choose **New QR code** and verify its image, test Stop and Start,
+close the window, and verify both processes
 exit. Test on a clean Mac with quarantine intact before claiming Gatekeeper
 compatibility. Never clear quarantine as part of packaging or installation.
 
