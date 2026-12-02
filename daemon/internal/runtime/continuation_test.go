@@ -345,7 +345,9 @@ func TestQueuedMessageDoesNotLaunchAfterCancellationOrFailure(t *testing.T) {
 		t.Run(fmt.Sprintf("cancel-queued-%v", cancelQueued), func(t *testing.T) {
 			adapter, _ := continuationAdapter()
 			release := make(chan struct{})
+			started := make(chan struct{}, 2)
 			adapter.handler = func(ctx context.Context, req codex.StartTurnRequest, cb codex.TurnCallbacks, turn *fakeTurn) {
+				started <- struct{}{}
 				select {
 				case <-release:
 				case <-ctx.Done():
@@ -360,6 +362,12 @@ func TestQueuedMessageDoesNotLaunchAfterCancellationOrFailure(t *testing.T) {
 				t.Fatal(first.Error)
 			}
 			one := decodeInto[runtime.TaskResult](t, first.Result)
+			// task.start acknowledges persistence before the asynchronous agent launch.
+			select {
+			case <-started:
+			case <-time.After(3 * time.Second):
+				t.Fatal("first agent did not start")
+			}
 			queued, _ := h.call(pc, "queued", "task.start", map[string]any{"project_id": "proj-a", "session_id": one.Task.SessionID, "prompt": "queued", "agent": "codex", "queue": true})
 			if !queued.OK {
 				t.Fatal(queued.Error)
@@ -372,6 +380,10 @@ func TestQueuedMessageDoesNotLaunchAfterCancellationOrFailure(t *testing.T) {
 				}
 				waitTaskCompleted(t, pc, two.Task.TaskID)
 				close(release)
+				pc.waitEvent(t, 3*time.Second, func(e runtime.OutboundEvent) bool {
+					ev, ok := e.Data.(map[string]any)
+					return ok && ev["task_id"] == one.Task.TaskID && ev["kind"] == "error"
+				})
 			} else {
 				close(release)
 				pc.waitEvent(t, 3*time.Second, func(e runtime.OutboundEvent) bool {
@@ -380,7 +392,7 @@ func TestQueuedMessageDoesNotLaunchAfterCancellationOrFailure(t *testing.T) {
 				})
 			}
 			if adapter.launchCount.Load() != 1 {
-				t.Fatalf("queued message launched: %d", adapter.launchCount.Load())
+				t.Fatalf("expected only the first agent launch, got %d", adapter.launchCount.Load())
 			}
 		})
 	}
