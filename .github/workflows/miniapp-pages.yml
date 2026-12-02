@@ -62,6 +62,8 @@ jobs:
       - name: Build and test encrypted daemon natively
         shell: bash
         run: |
+          test "$(go env GOOS)" = "${{ matrix.os }}"
+          test "$(go env GOARCH)" = "${{ matrix.arch }}"
           source scripts/sqlcipher-env.sh
           go -C daemon vet ./...
           go -C daemon test -race ./...

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -13,11 +14,14 @@ import (
 func TestClearHistoryReclaimsDiskWithoutClosingDatabase(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "history.db")
-	db, err := storage.Open(ctx, path)
+	db, err := storage.OpenEncrypted(ctx, path, func(string, bool) ([]byte, error) { return bytes.Repeat([]byte{9}, 32), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	if _, err = db.SQL().Exec(`INSERT INTO trusted_clients(noise_public_key,telegram_user_id,label,paired_at) VALUES (?,123,'retained',1)`, bytes.Repeat([]byte{3}, 32)); err != nil {
+		t.Fatal(err)
+	}
 	for _, q := range []string{
 		`INSERT INTO projects(id,name,path,allowed_agent,created_at) VALUES('p','project','/tmp/project','*',1)`,
 		`INSERT INTO agent_sessions(id,project_id,adapter,created_at) VALUES('s','p','codex',1)`,
@@ -62,5 +66,16 @@ func TestClearHistoryReclaimsDiskWithoutClosingDatabase(t *testing.T) {
 	}
 	if err := svc.RebuildHistory(ctx); err != nil {
 		t.Fatal(err)
+	}
+	var paired int
+	if err := db.SQL().QueryRow("SELECT count(*) FROM trusted_clients WHERE revoked_at IS NULL").Scan(&paired); err != nil || paired != 1 {
+		t.Fatal("maintenance lost pairing", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.HasPrefix(raw, []byte("SQLite format 3")) {
+		t.Fatal("maintenance wrote a plaintext database")
 	}
 }
